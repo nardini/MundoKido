@@ -23,7 +23,7 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 
 ## Rodando localmente
 
-Pré-requisitos: Node.js 20+ e um banco PostgreSQL (local, [Neon](https://neon.tech) ou [Supabase](https://supabase.com)).
+Pré-requisitos: Node.js 20+ e um banco PostgreSQL. O banco oficial do projeto é o [Supabase](https://supabase.com): crie um projeto lá e copie a connection string do *Session pooler* para `DATABASE_URL`. Um Postgres local também funciona.
 
 ```bash
 npm install
