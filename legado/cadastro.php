@@ -1,6 +1,6 @@
 <?php
 //include serve para incluir um arquivo (já existente), no arquivo que será utilizado.
-$conexao = mysqli_connect('localhost','root','nardini', 'mundokido') or die('erro de conexão no banco de dados');
+$conexao = mysqli_connect('localhost','root','sua_senha', 'vetclin') or die('erro de conexão no banco de dados');
 
 if($_POST['nome_usuario'] == '')
       {

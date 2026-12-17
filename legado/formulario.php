@@ -120,7 +120,7 @@
 									<div class="contact-method">
 										<span class="icon alt fa-envelope"></span>
 										<h3>E-mail</h3>
-										<a >mundokido@hotmail.com</a>
+										<a >vetclin@hotmail.com</a>
 									</div>
 								</section>
 								<section>
@@ -134,9 +134,9 @@
 									<div class="contact-method">
 										<span class="icon alt fa-home"></span>
 										<h3>Endereço</h3>
-										<span>Araraquara - SP
-											<br />Jd. Pinheiros
-											<br />Luis de Osti Filho, XX</span>
+										<span>Cidade Exemplo - UF
+											<br />Bairro Exemplo
+											<br />Rua Exemplo, 123</span>
 									</div>
 								</section>
 							</section>
@@ -147,8 +147,8 @@
 					<footer id="footer">
 						<div class="inner">
 							<ul class="icons">
-								<li><a href="http://twitter.com/mundokido" class="icon alt fa-twitter"><span class="label">Twitter</span></a></li>
-								<li><a href="http://fb.me/mundokido" class="icon alt fa-facebook"><span class="label">Facebook</span></a></li>
+								<li><a href="http://twitter.com/vetclin" class="icon alt fa-twitter"><span class="label">Twitter</span></a></li>
+								<li><a href="http://fb.me/vetclin" class="icon alt fa-facebook"><span class="label">Facebook</span></a></li>
 								<li><a href="#" class="icon alt fa-instagram"><span class="label">Instagram</span></a></li>
 							</ul>
 							<ul class="copyright">
