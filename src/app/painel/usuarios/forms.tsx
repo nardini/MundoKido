@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select } from "@/components/ui/form";
-import { ROLES, ROLE_LABELS } from "@/lib/roles";
+import { CLINIC_ROLES, ROLE_LABELS } from "@/lib/roles";
 import { createTeamMember, resetPassword } from "./actions";
 
 export function NewMemberForm() {
@@ -21,7 +21,7 @@ export function NewMemberForm() {
         </Field>
         <Field label="Perfil" htmlFor="role">
           <Select id="role" name="role" key={state?.fields?.role} defaultValue={state?.fields?.role || "RECEPCAO"}>
-            {ROLES.map((role) => (
+            {CLINIC_ROLES.map((role) => (
               <option key={role} value={role}>{ROLE_LABELS[role]}</option>
             ))}
           </Select>

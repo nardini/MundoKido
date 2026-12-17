@@ -14,7 +14,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       <aside className="flex flex-col gap-6 border-b border-slate-200 bg-white p-4 md:w-64 md:border-r md:border-b-0">
         <div>
           <Logo href="/painel" />
-          <p className="mt-2 truncate text-xs text-slate-500">{user.clinicName}</p>
+          <p className="mt-2 truncate text-xs text-slate-500">{user.clinicName ?? "Administração do sistema"}</p>
         </div>
         <PanelNav role={user.role} />
         <div className="mt-auto border-t border-slate-200 pt-4">

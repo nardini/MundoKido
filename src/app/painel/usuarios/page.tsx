@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Badge, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
-import { ROLE_LABELS, isRole } from "@/lib/roles";
-import { requireUser } from "@/lib/session";
+import { ROLE_LABELS, isClinicRole } from "@/lib/roles";
+import { requireClinicUser } from "@/lib/session";
 import { toggleActive } from "./actions";
 import { NewMemberForm, ResetPasswordForm } from "./forms";
 import { RoleSelect } from "./role-select";
@@ -11,7 +11,7 @@ import { RoleSelect } from "./role-select";
 export const metadata: Metadata = { title: "Equipe" };
 
 export default async function TeamPage() {
-  const admin = await requireUser(["ADMIN"]);
+  const admin = await requireClinicUser(["ADMIN_CLINICA"]);
   const members = await db.user.findMany({
     where: { clinicId: admin.clinicId },
     orderBy: [{ active: "desc" }, { name: "asc" }],
@@ -43,7 +43,7 @@ export default async function TeamPage() {
           <tbody className="divide-y divide-slate-100">
             {members.map((member) => {
               const isSelf = member.id === admin.id;
-              const role = isRole(member.role) ? member.role : "RECEPCAO";
+              const role = isClinicRole(member.role) ? member.role : "RECEPCAO";
               return (
                 <tr key={member.id} className={member.active ? "" : "bg-slate-50 text-slate-500"}>
                   <td className="px-6 py-4">

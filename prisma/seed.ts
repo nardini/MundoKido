@@ -1,4 +1,4 @@
-// Dados de demonstração: uma clínica fictícia com um usuário de cada perfil.
+// Dados de demonstração: o admin do sistema e uma clínica fictícia com um usuário de cada perfil.
 // Rode com: npx prisma db seed
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -10,7 +10,7 @@ const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.
 const DEMO_PASSWORD = "vetclin123";
 
 const people = [
-  { name: "Ana Administradora", email: "admin@vetclin.dev", role: "ADMIN" as const },
+  { name: "Ana Administradora", email: "admin@vetclin.dev", role: "ADMIN_CLINICA" as const },
   { name: "Bruno Veterinário", email: "vet@vetclin.dev", role: "VETERINARIO" as const },
   { name: "Carla Recepção", email: "recepcao@vetclin.dev", role: "RECEPCAO" as const },
 ];
@@ -24,11 +24,16 @@ async function main() {
 
   const password = await hashPassword(DEMO_PASSWORD);
 
-  for (const person of people) {
+  const accounts = [
+    { name: "Sofia Sistema", email: "sistema@vetclin.dev", role: "ADMIN_SISTEMA" as const, clinicId: null },
+    ...people.map((person) => ({ ...person, clinicId: clinic.id })),
+  ];
+
+  for (const person of accounts) {
     const user = await db.user.upsert({
       where: { email: person.email },
-      update: { role: person.role, clinicId: clinic.id, active: true },
-      create: { id: crypto.randomUUID(), ...person, emailVerified: true, clinicId: clinic.id },
+      update: { role: person.role, clinicId: person.clinicId, active: true },
+      create: { id: crypto.randomUUID(), ...person, emailVerified: true },
     });
     await db.account.deleteMany({ where: { userId: user.id, providerId: "credential" } });
     await db.account.create({
@@ -36,7 +41,7 @@ async function main() {
     });
   }
 
-  console.log(`Clínica demo pronta. Logins: ${people.map((p) => p.email).join(", ")} (senha: ${DEMO_PASSWORD})`);
+  console.log(`Clínica demo pronta. Logins: ${accounts.map((p) => p.email).join(", ")} (senha: ${DEMO_PASSWORD})`);
 }
 
 main()

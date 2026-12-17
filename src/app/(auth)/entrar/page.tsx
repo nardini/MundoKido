@@ -11,8 +11,8 @@ export default function SignInPage() {
       <p className="mt-1 text-sm text-slate-600">Acesse o painel da sua clínica.</p>
       <SignInForm />
       <p className="mt-6 text-center text-sm text-slate-600">
-        Ainda não tem conta?{" "}
-        <Link href="/criar-conta" className="font-medium text-teal-700 hover:underline">Cadastre sua clínica</Link>
+        Ainda não tem acesso? Peça ao administrador da sua clínica.{" "}
+        <Link href="/" className="font-medium text-teal-700 hover:underline">Voltar ao início</Link>
       </p>
     </>
   );

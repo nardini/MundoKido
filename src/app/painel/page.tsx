@@ -1,22 +1,41 @@
 import type { Metadata } from "next";
-import { CalendarDays, PackageSearch, PawPrint, UserCog } from "lucide-react";
+import { Building2, CalendarDays, PackageSearch, PawPrint, UserCog, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Painel" };
 
+type Stat = { label: string; value: string; icon: typeof Users; hint: string };
+
 export default async function DashboardPage({ searchParams }: PageProps<"/painel">) {
   const user = await requireUser();
   const { erro } = await searchParams;
-  const teamCount = await db.user.count({ where: { clinicId: user.clinicId, active: true } });
 
-  const stats = [
-    { label: "Consultas hoje", value: "—", icon: CalendarDays, hint: "Disponível no próximo módulo" },
-    { label: "Pets cadastrados", value: "—", icon: PawPrint, hint: "Disponível no próximo módulo" },
-    { label: "Itens com estoque baixo", value: "—", icon: PackageSearch, hint: "Disponível no próximo módulo" },
-    { label: "Pessoas na equipe", value: String(teamCount), icon: UserCog, hint: "Usuários ativos" },
-  ];
+  let subtitle: string;
+  let stats: Stat[];
+
+  if (user.role === "ADMIN_SISTEMA") {
+    const [clinics, activeClinics, users] = await Promise.all([
+      db.clinic.count(),
+      db.clinic.count({ where: { active: true } }),
+      db.user.count({ where: { clinicId: { not: null }, active: true } }),
+    ]);
+    subtitle = "Este é o resumo de todas as clínicas do Vet Clin.";
+    stats = [
+      { label: "Clínicas cadastradas", value: String(clinics), icon: Building2, hint: `${activeClinics} com acesso ativo` },
+      { label: "Usuários nas clínicas", value: String(users), icon: Users, hint: "Usuários ativos" },
+    ];
+  } else {
+    const teamCount = await db.user.count({ where: { clinicId: user.clinicId, active: true } });
+    subtitle = `Este é o resumo da ${user.clinicName}.`;
+    stats = [
+      { label: "Consultas hoje", value: "—", icon: CalendarDays, hint: "Disponível no próximo módulo" },
+      { label: "Pets cadastrados", value: "—", icon: PawPrint, hint: "Disponível no próximo módulo" },
+      { label: "Itens com estoque baixo", value: "—", icon: PackageSearch, hint: "Disponível no próximo módulo" },
+      { label: "Pessoas na equipe", value: String(teamCount), icon: UserCog, hint: "Usuários ativos" },
+    ];
+  }
 
   return (
     <div className="space-y-8">
@@ -27,7 +46,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/painel
       )}
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Olá, {user.name.split(" ")[0]}!</h1>
-        <p className="mt-1 text-slate-600">Este é o resumo da {user.clinicName}.</p>
+        <p className="mt-1 text-slate-600">{subtitle}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, hint }) => (

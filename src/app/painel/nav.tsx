@@ -2,19 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, LayoutDashboard, PackageSearch, PawPrint, Pill, UserCog } from "lucide-react";
+import { Building2, CalendarDays, LayoutDashboard, PackageSearch, PawPrint, Pill, UserCog } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Role } from "@/lib/roles";
+import { CLINIC_ROLES, type Role } from "@/lib/roles";
+
+const CLINIC: Role[] = [...CLINIC_ROLES];
 
 type Item = { href: string; label: string; icon: typeof LayoutDashboard; roles?: Role[]; soon?: boolean };
 
 const items: Item[] = [
   { href: "/painel", label: "Visão geral", icon: LayoutDashboard },
-  { href: "/painel/agenda", label: "Agenda", icon: CalendarDays, soon: true },
-  { href: "/painel/tutores", label: "Tutores e pets", icon: PawPrint, soon: true },
-  { href: "/painel/prontuario", label: "Prontuário", icon: Pill, roles: ["ADMIN", "VETERINARIO"], soon: true },
-  { href: "/painel/estoque", label: "Estoque", icon: PackageSearch, soon: true },
-  { href: "/painel/usuarios", label: "Equipe", icon: UserCog, roles: ["ADMIN"] },
+  { href: "/painel/clinicas", label: "Clínicas", icon: Building2, roles: ["ADMIN_SISTEMA"] },
+  { href: "/painel/agenda", label: "Agenda", icon: CalendarDays, roles: CLINIC, soon: true },
+  { href: "/painel/tutores", label: "Tutores e pets", icon: PawPrint, roles: CLINIC, soon: true },
+  { href: "/painel/prontuario", label: "Prontuário", icon: Pill, roles: ["ADMIN_CLINICA", "VETERINARIO"], soon: true },
+  { href: "/painel/estoque", label: "Estoque", icon: PackageSearch, roles: CLINIC, soon: true },
+  { href: "/painel/usuarios", label: "Equipe", icon: UserCog, roles: ["ADMIN_CLINICA"] },
 ];
 
 export function PanelNav({ role }: { role: Role }) {

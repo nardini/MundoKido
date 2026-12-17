@@ -1,6 +1,6 @@
 import "server-only";
 import { auth } from "@/lib/auth";
-import type { Role } from "@/lib/roles";
+import type { ClinicRole } from "@/lib/roles";
 
 /**
  * Cria um usuário com senha (login por e-mail) ligado a uma clínica.
@@ -11,7 +11,7 @@ export async function createUserWithPassword(input: {
   name: string;
   email: string;
   password: string;
-  role: Role;
+  role: ClinicRole;
   clinicId: string;
 }) {
   const ctx = await auth.$context;
