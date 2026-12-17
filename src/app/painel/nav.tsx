@@ -16,8 +16,8 @@ const items: Item[] = [
   { href: "/painel/agenda", label: "Agenda", icon: CalendarDays, roles: CLINIC },
   { href: "/painel/tutores", label: "Tutores e pets", icon: PawPrint, roles: CLINIC },
   { href: "/painel/prontuario", label: "Prontuário", icon: Stethoscope, roles: ["ADMIN_CLINICA", "VETERINARIO"] },
-  { href: "/painel/medicamentos", label: "Medicamentos", icon: Pill, roles: ["ADMIN_CLINICA", "VETERINARIO"] },
-  { href: "/painel/estoque", label: "Estoque", icon: PackageSearch, roles: CLINIC, soon: true },
+  { href: "/painel/estoque", label: "Estoque", icon: PackageSearch, roles: CLINIC },
+  { href: "/painel/medicamentos", label: "Produtos", icon: Pill, roles: ["ADMIN_CLINICA", "VETERINARIO"] },
   { href: "/painel/usuarios", label: "Equipe", icon: UserCog, roles: ["ADMIN_CLINICA"] },
 ];
 
