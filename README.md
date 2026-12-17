@@ -8,8 +8,9 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 
 | Módulo | Situação |
 | --- | --- |
-| Login, cadastro de clínica e perfis (admin, veterinário, recepção) | ✅ Pronto |
-| Gestão da equipe (adicionar, trocar perfil, desativar, trocar senha) | ✅ Pronto |
+| Login e perfis (admin do sistema, admin da clínica, veterinário, recepção) | ✅ Pronto |
+| Cadastro e suspensão de clínicas pelo admin do sistema | ✅ Pronto |
+| Gestão da equipe da clínica (adicionar, trocar perfil, desativar, trocar senha) | ✅ Pronto |
 | Tutores, pets, agenda e prontuário | 🔜 Próximo passo |
 | Estoque e painel com indicadores | 🔜 |
 | Site público, dados de demonstração e deploy | 🔜 |
@@ -37,15 +38,22 @@ Abra http://localhost:3000. Usuários da demonstração (senha `vetclin123`):
 
 | E-mail | Perfil |
 | --- | --- |
-| admin@vetclin.dev | Administrador |
+| sistema@vetclin.dev | Admin do sistema |
+| admin@vetclin.dev | Admin da clínica |
 | vet@vetclin.dev | Veterinário |
 | recepcao@vetclin.dev | Recepção |
+
+## Perfis
+
+- **Admin do sistema**: dono da plataforma. Cadastra clínicas novas (com o primeiro admin de cada uma) e pode suspender o acesso de uma clínica. Não há autocadastro.
+- **Admin da clínica**: gerencia a equipe da própria clínica.
+- **Veterinário** e **Recepção**: usam o dia a dia da clínica, cada um com seu acesso.
 
 ## Estrutura
 
 ```
 prisma/            esquema do banco, migrações e seed
-src/app/           páginas (site, /entrar, /criar-conta, /painel)
+src/app/           páginas (site, /entrar, /painel)
 src/lib/           banco, autenticação, sessão e perfis
 legado/            versão original de 2018 (HTML + PHP), só para referência
 ```

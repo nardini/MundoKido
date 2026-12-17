@@ -19,8 +19,7 @@ export default function Home() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <Logo />
           <nav className="flex items-center gap-2">
-            <Link href="/entrar" className={buttonClasses("ghost")}>Entrar</Link>
-            <Link href="/criar-conta" className={buttonClasses("primary")}>Cadastrar clínica</Link>
+            <Link href="/entrar" className={buttonClasses("primary")}>Entrar</Link>
           </nav>
         </div>
       </header>
@@ -38,12 +37,12 @@ export default function Home() {
             para a equipe cuidar do que importa: os animais.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3">
-            <Link href="/criar-conta" className={buttonClasses("primary", "lg")}>Começar agora</Link>
-            <Link href="/entrar" className={buttonClasses("secondary", "lg")}>Já tenho conta</Link>
+            <Link href="/entrar" className={buttonClasses("primary", "lg")}>Acessar o sistema</Link>
+            <a href="#recursos" className={buttonClasses("secondary", "lg")}>Conhecer os recursos</a>
           </div>
         </section>
 
-        <section className="border-t border-slate-200 bg-white py-20">
+        <section id="recursos" className="border-t border-slate-200 bg-white py-20">
           <div className="mx-auto grid max-w-6xl gap-6 px-6 sm:grid-cols-2 lg:grid-cols-3">
             {features.map(({ icon: Icon, title, text }) => (
               <div key={title} className="rounded-2xl p-6 ring-1 ring-slate-200">

@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { ROLES } from "@/lib/roles";
-import { requireUser } from "@/lib/session";
+import { CLINIC_ROLES } from "@/lib/roles";
+import { requireClinicUser } from "@/lib/session";
 import { createUserWithPassword, revokeUserSessions, setUserPassword } from "@/lib/users";
 
 import type { FormState } from "@/lib/form-state";
@@ -12,12 +12,12 @@ import type { FormState } from "@/lib/form-state";
 const createSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome."),
   email: z.email("Informe um e-mail válido."),
-  role: z.enum(ROLES, "Escolha um perfil."),
+  role: z.enum(CLINIC_ROLES, "Escolha um perfil."),
   password: z.string().min(8, "A senha provisória precisa ter pelo menos 8 caracteres."),
 });
 
 export async function createTeamMember(_prev: FormState, formData: FormData): Promise<FormState> {
-  const admin = await requireUser(["ADMIN"]);
+  const admin = await requireClinicUser(["ADMIN_CLINICA"]);
   const parsed = createSchema.safeParse(Object.fromEntries(formData));
   const fields = { name: String(formData.get("name") ?? ""), email: String(formData.get("email") ?? ""), role: String(formData.get("role") ?? "") };
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
@@ -36,10 +36,10 @@ async function findMember(clinicId: string, userId: string) {
   return db.user.findFirst({ where: { id: userId, clinicId } });
 }
 
-const roleSchema = z.object({ userId: z.string().min(1), role: z.enum(ROLES) });
+const roleSchema = z.object({ userId: z.string().min(1), role: z.enum(CLINIC_ROLES) });
 
 export async function changeRole(formData: FormData) {
-  const admin = await requireUser(["ADMIN"]);
+  const admin = await requireClinicUser(["ADMIN_CLINICA"]);
   const { userId, role } = roleSchema.parse(Object.fromEntries(formData));
   if (userId === admin.id) return; // o administrador não rebaixa a si mesmo
   const member = await findMember(admin.clinicId, userId);
@@ -49,7 +49,7 @@ export async function changeRole(formData: FormData) {
 }
 
 export async function toggleActive(formData: FormData) {
-  const admin = await requireUser(["ADMIN"]);
+  const admin = await requireClinicUser(["ADMIN_CLINICA"]);
   const userId = z.string().min(1).parse(formData.get("userId"));
   if (userId === admin.id) return;
   const member = await findMember(admin.clinicId, userId);
@@ -65,7 +65,7 @@ const passwordSchema = z.object({
 });
 
 export async function resetPassword(_prev: FormState, formData: FormData): Promise<FormState> {
-  const admin = await requireUser(["ADMIN"]);
+  const admin = await requireClinicUser(["ADMIN_CLINICA"]);
   const parsed = passwordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const member = await findMember(admin.clinicId, parsed.data.userId);

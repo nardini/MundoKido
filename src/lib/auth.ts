@@ -21,7 +21,7 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       role: { type: "string", required: true, input: false, defaultValue: "RECEPCAO" },
-      clinicId: { type: "string", required: true, input: false },
+      clinicId: { type: "string", required: false, input: false },
       active: { type: "boolean", required: true, input: false, defaultValue: true },
     },
   },
@@ -32,10 +32,13 @@ export const auth = betterAuth({
         before: async (session) => {
           const user = await db.user.findUnique({
             where: { id: session.userId },
-            select: { active: true },
+            select: { active: true, clinic: { select: { active: true } } },
           });
           if (!user?.active) {
             throw new APIError("FORBIDDEN", { message: "Usuário desativado. Fale com o administrador da clínica." });
+          }
+          if (user.clinic && !user.clinic.active) {
+            throw new APIError("FORBIDDEN", { message: "O acesso desta clínica está suspenso." });
           }
         },
       },

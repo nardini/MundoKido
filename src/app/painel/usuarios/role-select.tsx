@@ -1,10 +1,10 @@
 "use client";
 
 import { Select } from "@/components/ui/form";
-import { ROLES, ROLE_LABELS, type Role } from "@/lib/roles";
+import { CLINIC_ROLES, ROLE_LABELS, type ClinicRole } from "@/lib/roles";
 import { changeRole } from "./actions";
 
-export function RoleSelect({ userId, role }: { userId: string; role: Role }) {
+export function RoleSelect({ userId, role }: { userId: string; role: ClinicRole }) {
   return (
     <form action={changeRole}>
       <input type="hidden" name="userId" value={userId} />
@@ -15,7 +15,7 @@ export function RoleSelect({ userId, role }: { userId: string; role: Role }) {
         className="h-8 w-40"
         onChange={(event) => event.currentTarget.form?.requestSubmit()}
       >
-        {ROLES.map((r) => (
+        {CLINIC_ROLES.map((r) => (
           <option key={r} value={r}>{ROLE_LABELS[r]}</option>
         ))}
       </Select>

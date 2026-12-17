@@ -12,7 +12,8 @@ datasource db {
 }
 
 enum Role {
-  ADMIN
+  ADMIN_SISTEMA // dono do sistema: cadastra e gerencia clínicas, não pertence a nenhuma
+  ADMIN_CLINICA // administra uma clínica e a sua equipe
   VETERINARIO
   RECEPCAO
 }
@@ -21,6 +22,7 @@ model Clinic {
   id        String   @id @default(cuid())
   name      String
   slug      String   @unique
+  active    Boolean  @default(true)
   phone     String?
   email     String?
   address   String?
@@ -45,8 +47,8 @@ model User {
 
   role     Role    @default(RECEPCAO)
   active   Boolean @default(true)
-  clinicId String
-  clinic   Clinic  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  clinicId String? // vazio só para ADMIN_SISTEMA
+  clinic   Clinic? @relation(fields: [clinicId], references: [id], onDelete: Cascade)
 
   sessions Session[]
   accounts Account[]

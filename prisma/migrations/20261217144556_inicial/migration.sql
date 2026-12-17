@@ -1,11 +1,12 @@
 -- CreateEnum
-CREATE TYPE "Role" AS ENUM ('ADMIN', 'VETERINARIO', 'RECEPCAO');
+CREATE TYPE "Role" AS ENUM ('ADMIN_SISTEMA', 'ADMIN_CLINICA', 'VETERINARIO', 'RECEPCAO');
 
 -- CreateTable
 CREATE TABLE "clinic" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
+    "active" BOOLEAN NOT NULL DEFAULT true,
     "phone" TEXT,
     "email" TEXT,
     "address" TEXT,
@@ -26,7 +27,7 @@ CREATE TABLE "user" (
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "role" "Role" NOT NULL DEFAULT 'RECEPCAO',
     "active" BOOLEAN NOT NULL DEFAULT true,
-    "clinicId" TEXT NOT NULL,
+    "clinicId" TEXT,
 
     CONSTRAINT "user_pkey" PRIMARY KEY ("id")
 );
