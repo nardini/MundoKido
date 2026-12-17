@@ -59,7 +59,7 @@ export function RecordForm({
       <fieldset className="space-y-3">
         <legend className="font-semibold">Medicamentos aplicados</legend>
         {medications.length === 0 && (
-          <p className="text-sm text-slate-500">Nenhum medicamento no catálogo. Cadastre em Medicamentos para registrar aplicações.</p>
+          <p className="text-sm text-slate-500">Nenhum produto no catálogo. Cadastre em Produtos para registrar aplicações.</p>
         )}
         {rows.map((row, index) => {
           const unit = medications.find((m) => m.id === row.medicationId)?.unit;

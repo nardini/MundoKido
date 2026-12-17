@@ -5,19 +5,22 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
-import { formFields, optionalText } from "@/lib/forms";
+import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
+import { CATEGORIES } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 
 const TREAT = ["ADMIN_CLINICA", "VETERINARIO"] as const;
 
 const schema = z.object({
-  name: z.string().trim().min(2, "Informe o nome do medicamento."),
+  name: z.string().trim().min(2, "Informe o nome do produto."),
+  category: z.enum(CATEGORIES),
+  minStock: optionalDecimal("Estoque mínimo", 1_000_000).transform((v) => v ?? 0),
   activeIngredient: optionalText,
   presentation: optionalText,
   unit: z.string().trim().min(1, "Informe a unidade da dose (ml, comprimido, mg...)."),
 });
 
-const FIELDS = ["name", "activeIngredient", "presentation", "unit"];
+const FIELDS = ["name", "category", "activeIngredient", "presentation", "unit", "minStock"];
 
 export async function createMedication(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireClinicUser([...TREAT]);
@@ -29,7 +32,7 @@ export async function createMedication(_prev: FormState, formData: FormData): Pr
     await db.medication.create({ data: { ...parsed.data, clinicId: user.clinicId } });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return { error: "Já existe um medicamento com esse nome.", fields };
+      return { error: "Já existe um produto com esse nome.", fields };
     }
     throw error;
   }

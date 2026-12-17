@@ -14,7 +14,8 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 | Tutores e pets (cadastro, busca, ficha do pet) | ✅ Pronto |
 | Agenda por veterinário (marcar, remarcar, confirmar, cancelar, conflito de horário) | ✅ Pronto |
 | Prontuário com medicamentos aplicados e catálogo de medicamentos | ✅ Pronto |
-| Estoque e painel com indicadores | 🔜 Próximo passo |
+| Estoque com lotes, validade, baixa automática e alertas | ✅ Pronto |
+| Painel do administrador com indicadores dos últimos 30 dias | ✅ Pronto |
 | Site público, dados de demonstração e deploy | 🔜 |
 
 ## Tecnologias

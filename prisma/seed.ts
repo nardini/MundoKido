@@ -49,6 +49,8 @@ async function main() {
   }
 
   await seedClinicData(clinic.id);
+  await seedStock(clinic.id);
+  await seedHistory(clinic.id);
 
   console.log(`Clínica demo pronta. Logins: ${accounts.map((p) => p.email).join(", ")} (senha: ${DEMO_PASSWORD})`);
 }
@@ -138,6 +140,71 @@ async function seedClinicData(clinicId: string) {
       { clinicId, petId: pets[0].id, vetId: vet.id, createdById: reception.id, startsAt: at("14:00", 1), reason: "Retorno" },
     ],
   });
+}
+
+/** Estoque de exemplo (só se a clínica demo ainda não tiver nenhum lote). */
+async function seedStock(clinicId: string) {
+  if (await db.stockBatch.count({ where: { clinicId } })) return;
+  const admin = await db.user.findUniqueOrThrow({ where: { email: "admin@vetclin.dev" } });
+  const inDays = (days: number) => {
+    const date = new Date();
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date;
+  };
+  // [produto, quantidade, mínimo, lote, validade em dias]
+  const stock: [string, number, number, string, number][] = [
+    ["Dipirona", 400, 100, "DP-2291", 240],
+    ["Meloxicam", 8, 10, "MX-118", 20],
+    ["Vacina V10", 12, 5, "V10-5530", 120],
+    ["Vacina antirrábica", 3, 5, "AR-7781", 90],
+    ["Vermífugo", 30, 10, "VM-3302", -5],
+    ["Amoxicilina", 40, 20, "AM-9910", 300],
+  ];
+  for (const [name, quantity, minStock, lot, days] of stock) {
+    const medication = await db.medication.findFirst({ where: { clinicId, name } });
+    if (!medication) continue;
+    const category = name.startsWith("Vacina") ? "VACINA" : "MEDICAMENTO";
+    await db.medication.update({ where: { id: medication.id }, data: { minStock, category } });
+    const batch = await db.stockBatch.create({
+      data: { clinicId, medicationId: medication.id, lot, expiresAt: inDays(days), initialQuantity: quantity, quantity },
+    });
+    await db.stockMovement.create({
+      data: { clinicId, medicationId: medication.id, batchId: batch.id, userId: admin.id, type: "ENTRADA", quantity, notes: "Estoque inicial" },
+    });
+  }
+  await db.medication.createMany({
+    data: [{ clinicId, name: "Seringa 3 ml", category: "MATERIAL", unit: "unidade", minStock: 50 }],
+    skipDuplicates: true,
+  });
+}
+
+/** Consultas dos últimos 30 dias, para o painel do administrador ter o que mostrar. */
+async function seedHistory(clinicId: string) {
+  const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000);
+  if (await db.appointment.count({ where: { clinicId, startsAt: { lt: threeDaysAgo } } })) return;
+  const vet = await db.user.findUniqueOrThrow({ where: { email: "vet@vetclin.dev" } });
+  const pets = await db.pet.findMany({ where: { clinicId }, select: { id: true } });
+  if (pets.length === 0) return;
+  const reasons = ["Consulta de rotina", "Vacinação", "Retorno", "Coceira", "Vômito", "Check-up"];
+  const statuses = ["CONCLUIDA", "CONCLUIDA", "CONCLUIDA", "CONCLUIDA", "FALTOU", "CANCELADA"] as const;
+  const data = [];
+  for (let day = 4; day <= 29; day++) {
+    const count = (day * 7) % 4; // 0 a 3 consultas por dia, variando
+    for (let i = 0; i < count; i++) {
+      const startsAt = new Date(Date.now() - day * 86_400_000);
+      startsAt.setUTCHours(12 + i * 2, 0, 0, 0); // 9h, 11h, 13h em São Paulo
+      data.push({
+        clinicId,
+        petId: pets[(day + i) % pets.length].id,
+        vetId: vet.id,
+        startsAt,
+        reason: reasons[(day + i) % reasons.length],
+        status: statuses[(day * 3 + i) % statuses.length],
+      });
+    }
+  }
+  await db.appointment.createMany({ data });
 }
 
 main()
