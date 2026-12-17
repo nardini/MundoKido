@@ -5,8 +5,15 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/lib/db";
 
+const appUrl = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+
 export const auth = betterAuth({
   appName: "Vet Clin",
+  // Aceita o endereço configurado e os endereços da Vercel (produção e previews).
+  baseURL: {
+    allowedHosts: [new URL(appUrl).host, "localhost:3000", "*.vercel.app"],
+    fallback: appUrl,
+  },
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
