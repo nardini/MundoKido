@@ -11,7 +11,7 @@ type BaseUser = { id: string; name: string; email: string };
 /** Admin do sistema: não pertence a nenhuma clínica. */
 export type SystemUser = BaseUser & { role: "ADMIN_SISTEMA"; clinicId: null; clinicName: null };
 /** Pessoa da equipe de uma clínica. */
-export type ClinicUser = BaseUser & { role: ClinicRole; clinicId: string; clinicName: string };
+export type ClinicUser = BaseUser & { role: ClinicRole; clinicId: string; clinicName: string; timezone: string };
 export type CurrentUser = SystemUser | ClinicUser;
 
 /** Lê a sessão atual (uma vez por requisição). Retorna null se não houver login válido. */
@@ -28,7 +28,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       role: true,
       active: true,
       clinicId: true,
-      clinic: { select: { name: true, active: true } },
+      clinic: { select: { name: true, active: true, timezone: true } },
     },
   });
   if (!user || !user.active || !isRole(user.role)) return null;
@@ -38,7 +38,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     return { ...base, role: "ADMIN_SISTEMA", clinicId: null, clinicName: null };
   }
   if (!user.clinicId || !user.clinic?.active) return null;
-  return { ...base, role: user.role, clinicId: user.clinicId, clinicName: user.clinic.name };
+  return { ...base, role: user.role, clinicId: user.clinicId, clinicName: user.clinic.name, timezone: user.clinic.timezone };
 });
 
 /** Exige login. Opcionalmente exige um dos perfis informados. */
