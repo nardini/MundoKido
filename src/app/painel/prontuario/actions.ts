@@ -7,6 +7,7 @@ import type { FormState } from "@/lib/form-state";
 import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
 import { ROUTES } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
+import { consumeStock } from "@/lib/stock";
 
 const administrationSchema = z.object({
   medicationId: z.string().min(1, "Escolha o medicamento."),
@@ -83,11 +84,22 @@ export async function createRecord(
         petId: pet.id,
         vetId: user.id,
         appointmentId: context.appointmentId,
-        administrations: {
-          create: medications.map((m) => ({ ...m, clinicId: user.clinicId })),
-        },
       },
     });
+    // Cada medicamento aplicado entra no prontuário e sai do estoque (baixa automática).
+    for (const m of medications) {
+      const administration = await tx.medicationAdministration.create({
+        data: { ...m, clinicId: user.clinicId, recordId: created.id },
+      });
+      await consumeStock(tx, {
+        clinicId: user.clinicId,
+        medicationId: m.medicationId,
+        quantity: m.dose,
+        type: "APLICACAO",
+        userId: user.id,
+        administrationId: administration.id,
+      });
+    }
     if (context.appointmentId) {
       await tx.appointment.update({ where: { id: context.appointmentId }, data: { status: "CONCLUIDA" } });
     }
