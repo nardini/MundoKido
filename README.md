@@ -11,8 +11,10 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 | Login e perfis (admin do sistema, admin da clínica, veterinário, recepção) | ✅ Pronto |
 | Cadastro e suspensão de clínicas pelo admin do sistema | ✅ Pronto |
 | Gestão da equipe da clínica (adicionar, trocar perfil, desativar, trocar senha) | ✅ Pronto |
-| Tutores, pets, agenda e prontuário | 🔜 Próximo passo |
-| Estoque e painel com indicadores | 🔜 |
+| Tutores e pets (cadastro, busca, ficha do pet) | ✅ Pronto |
+| Agenda por veterinário (marcar, remarcar, confirmar, cancelar, conflito de horário) | ✅ Pronto |
+| Prontuário com medicamentos aplicados e catálogo de medicamentos | ✅ Pronto |
+| Estoque e painel com indicadores | 🔜 Próximo passo |
 | Site público, dados de demonstração e deploy | 🔜 |
 
 ## Tecnologias
@@ -57,7 +59,8 @@ Abra http://localhost:3000. Usuários da demonstração (senha `vetclin123`):
 
 - **Admin do sistema**: dono da plataforma. Cadastra clínicas novas (com o primeiro admin de cada uma) e pode suspender o acesso de uma clínica. Não há autocadastro.
 - **Admin da clínica**: gerencia a equipe da própria clínica.
-- **Veterinário** e **Recepção**: usam o dia a dia da clínica, cada um com seu acesso.
+- **Veterinário**: agenda, tutores e pets, prontuário e catálogo de medicamentos.
+- **Recepção**: agenda e cadastro de tutores e pets (não vê o prontuário).
 
 ## Estrutura
 
