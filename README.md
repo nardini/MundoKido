@@ -43,6 +43,16 @@ Abra http://localhost:3000. Usuários da demonstração (senha `vetclin123`):
 | vet@vetclin.dev | Veterinário |
 | recepcao@vetclin.dev | Recepção |
 
+## Publicando na Vercel
+
+1. No Supabase, copie a connection string do *Session pooler* (Project Settings > Database).
+2. Na Vercel, importe este repositório (Add New > Project) e, antes de clicar em Deploy, crie as variáveis:
+   - `DATABASE_URL`: a connection string do Supabase, com a senha do banco no lugar de `[YOUR-PASSWORD]`
+   - `BETTER_AUTH_SECRET`: um texto aleatório longo
+   - `SEED_DEMO`: `true` para criar a clínica de demonstração
+   - `SEED_PASSWORD`: a senha dos usuários de demonstração (não use a padrão num site público)
+3. Clique em Deploy. O build aplica as migrações no banco e cria os dados de demonstração.
+
 ## Perfis
 
 - **Admin do sistema**: dono da plataforma. Cadastra clínicas novas (com o primeiro admin de cada uma) e pode suspender o acesso de uma clínica. Não há autocadastro.
