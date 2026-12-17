@@ -26,10 +26,17 @@ model Clinic {
   phone     String?
   email     String?
   address   String?
+  timezone  String   @default("America/Sao_Paulo")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users User[]
+  users           User[]
+  tutors          Tutor[]
+  pets            Pet[]
+  appointments    Appointment[]
+  medicalRecords  MedicalRecord[]
+  medications     Medication[]
+  administrations MedicationAdministration[]
 
   @@map("clinic")
 }
@@ -52,6 +59,10 @@ model User {
 
   sessions Session[]
   accounts Account[]
+
+  appointmentsAsVet  Appointment[]   @relation("AppointmentVet")
+  appointmentsBooked Appointment[]   @relation("AppointmentCreatedBy")
+  medicalRecords     MedicalRecord[]
 
   @@index([clinicId])
   @@map("user")
@@ -102,4 +113,180 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Atendimento: tutores, pets, agenda, prontuário e medicamentos
+// ---------------------------------------------------------------------------
+
+model Tutor {
+  id        String   @id @default(cuid())
+  clinicId  String
+  clinic    Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name      String
+  cpf       String?
+  phone     String
+  email     String?
+  address   String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  pets Pet[]
+
+  @@index([clinicId, name])
+  @@map("tutor")
+}
+
+enum Species {
+  CAO
+  GATO
+  AVE
+  ROEDOR
+  REPTIL
+  OUTRO
+}
+
+enum Sex {
+  MACHO
+  FEMEA
+  INDEFINIDO
+}
+
+model Pet {
+  id        String    @id @default(cuid())
+  clinicId  String
+  clinic    Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  tutorId   String
+  tutor     Tutor     @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  name      String
+  species   Species
+  breed     String?
+  sex       Sex       @default(INDEFINIDO)
+  birthDate DateTime? @db.Date
+  weightKg  Decimal?  @db.Decimal(6, 2)
+  color     String?
+  neutered  Boolean   @default(false)
+  notes     String?
+  active    Boolean   @default(true) // falso quando o pet falece ou deixa de ser atendido
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  appointments   Appointment[]
+  medicalRecords MedicalRecord[]
+
+  @@index([clinicId, name])
+  @@index([tutorId])
+  @@map("pet")
+}
+
+enum AppointmentStatus {
+  AGENDADA
+  CONFIRMADA
+  CONCLUIDA
+  CANCELADA
+  FALTOU
+}
+
+model Appointment {
+  id          String            @id @default(cuid())
+  clinicId    String
+  clinic      Clinic            @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  petId       String
+  pet         Pet               @relation(fields: [petId], references: [id], onDelete: Cascade)
+  vetId       String
+  vet         User              @relation("AppointmentVet", fields: [vetId], references: [id])
+  createdById String?
+  createdBy   User?             @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  startsAt    DateTime
+  durationMin Int               @default(30)
+  reason      String
+  status      AppointmentStatus @default(AGENDADA)
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  medicalRecord MedicalRecord?
+
+  @@index([clinicId, startsAt])
+  @@index([vetId, startsAt])
+  @@map("appointment")
+}
+
+/// Um atendimento registrado no prontuário do pet.
+model MedicalRecord {
+  id            String       @id @default(cuid())
+  clinicId      String
+  clinic        Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  petId         String
+  pet           Pet          @relation(fields: [petId], references: [id], onDelete: Cascade)
+  vetId         String
+  vet           User         @relation(fields: [vetId], references: [id])
+  appointmentId String?      @unique
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  date          DateTime     @default(now())
+  complaint     String // queixa / anamnese
+  exam          String? // exame físico
+  diagnosis     String?
+  treatment     String? // conduta e prescrição
+  weightKg      Decimal?     @db.Decimal(6, 2)
+  temperatureC  Decimal?     @db.Decimal(4, 1)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  administrations MedicationAdministration[]
+
+  @@index([clinicId, date])
+  @@index([petId, date])
+  @@map("medical_record")
+}
+
+/// Catálogo de medicamentos da clínica (o estoque entra no passo 3).
+model Medication {
+  id               String   @id @default(cuid())
+  clinicId         String
+  clinic           Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name             String
+  activeIngredient String?
+  presentation     String? // ex.: "Comprimido 50 mg", "Frasco 10 ml"
+  unit             String // unidade da dose: ml, comprimido, mg...
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  administrations MedicationAdministration[]
+
+  @@unique([clinicId, name])
+  @@map("medication")
+}
+
+enum AdministrationRoute {
+  ORAL
+  INTRAVENOSA
+  INTRAMUSCULAR
+  SUBCUTANEA
+  TOPICA
+  OFTALMICA
+  OTOLOGICA
+  INALATORIA
+  OUTRA
+}
+
+/// Um medicamento aplicado durante um atendimento.
+model MedicationAdministration {
+  id           String              @id @default(cuid())
+  clinicId     String
+  clinic       Clinic              @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  recordId     String
+  record       MedicalRecord       @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  medicationId String
+  medication   Medication          @relation(fields: [medicationId], references: [id])
+  dose         Decimal             @db.Decimal(10, 3)
+  route        AdministrationRoute
+  notes        String?
+  createdAt    DateTime            @default(now())
+
+  @@index([recordId])
+  @@index([clinicId, medicationId])
+  @@map("medication_administration")
 }
