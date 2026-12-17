@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Building2, CalendarDays, PawPrint, Stethoscope, UserCog, Users } from "lucide-react";
+import { AlertTriangle, Building2, CalendarDays, PawPrint, Stethoscope, UserCog, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { dayRange, formatTime, todayIn } from "@/lib/dates";
 import { STATUS_LABELS, STATUS_STYLES } from "@/lib/labels";
+import { stockAlerts, stockSummary } from "@/lib/stock";
+import { AdminPanel } from "./admin-panel";
 import { Badge } from "@/components/ui/card";
 import { requireUser } from "@/lib/session";
 
@@ -27,6 +29,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/painel
     vet: { name: string };
   }[] = [];
   let tz: string | undefined;
+  let alerts: ReturnType<typeof stockAlerts> | null = null;
 
   if (user.role === "ADMIN_SISTEMA") {
     const [clinics, activeClinics, users] = await Promise.all([
@@ -68,6 +71,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/painel
       select: { id: true, startsAt: true, status: true, reason: true, pet: { select: { name: true } }, vet: { select: { name: true } } },
     });
     tz = user.timezone;
+    alerts = stockAlerts(await stockSummary(user.clinicId));
   }
 
   return (
@@ -93,6 +97,21 @@ export default async function DashboardPage({ searchParams }: PageProps<"/painel
           </Card>
         ))}
       </div>
+      {alerts && (alerts.low.length > 0 || alerts.expiring.length > 0 || alerts.expired.length > 0) && (
+        <Card className="space-y-2 bg-amber-50/60 ring-amber-200">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-semibold text-amber-900">
+              <AlertTriangle className="size-5" aria-hidden /> Estoque pede atenção
+            </h2>
+            <Link href="/painel/estoque" className="text-sm font-medium text-teal-700 hover:underline">Abrir estoque</Link>
+          </div>
+          <ul className="space-y-1 text-sm text-amber-900">
+            {alerts.low.length > 0 && <li>Estoque baixo ou zerado: {alerts.low.map((i) => i.name).join(", ")}</li>}
+            {alerts.expiring.length > 0 && <li>Vencendo em breve: {alerts.expiring.map((i) => i.name).join(", ")}</li>}
+            {alerts.expired.length > 0 && <li>Com lote vencido: {alerts.expired.map((i) => i.name).join(", ")}</li>}
+          </ul>
+        </Card>
+      )}
       {user.role !== "ADMIN_SISTEMA" && (
         <Card className="p-0">
           <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
@@ -119,6 +138,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/painel
           )}
         </Card>
       )}
+      {user.role === "ADMIN_CLINICA" && <AdminPanel clinicId={user.clinicId} timezone={user.timezone} today={todayIn(user.timezone)} />}
     </div>
   );
 }

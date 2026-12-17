@@ -1,4 +1,4 @@
-import type { AdministrationRoute, AppointmentStatus, Sex, Species } from "@/generated/prisma/enums";
+import type { AdministrationRoute, AppointmentStatus, ProductCategory, Sex, Species, StockMovementType } from "@/generated/prisma/enums";
 
 export const SPECIES_LABELS: Record<Species, string> = {
   CAO: "Cão",
@@ -43,6 +43,21 @@ export const ROUTE_LABELS: Record<AdministrationRoute, string> = {
   OUTRA: "Outra",
 };
 
+export const CATEGORY_LABELS: Record<ProductCategory, string> = {
+  MEDICAMENTO: "Medicamento",
+  VACINA: "Vacina",
+  MATERIAL: "Material",
+  OUTRO: "Outro",
+};
+
+export const MOVEMENT_LABELS: Record<StockMovementType, string> = {
+  ENTRADA: "Entrada",
+  SAIDA: "Saída",
+  AJUSTE: "Ajuste de inventário",
+  APLICACAO: "Aplicado em atendimento",
+};
+
+export const CATEGORIES = Object.keys(CATEGORY_LABELS) as ProductCategory[];
 export const SPECIES = Object.keys(SPECIES_LABELS) as Species[];
 export const SEXES = Object.keys(SEX_LABELS) as Sex[];
 export const STATUSES = Object.keys(STATUS_LABELS) as AppointmentStatus[];

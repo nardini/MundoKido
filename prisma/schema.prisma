@@ -37,6 +37,8 @@ model Clinic {
   medicalRecords  MedicalRecord[]
   medications     Medication[]
   administrations MedicationAdministration[]
+  stockBatches    StockBatch[]
+  stockMovements  StockMovement[]
 
   @@map("clinic")
 }
@@ -63,6 +65,7 @@ model User {
   appointmentsAsVet  Appointment[]   @relation("AppointmentVet")
   appointmentsBooked Appointment[]   @relation("AppointmentCreatedBy")
   medicalRecords     MedicalRecord[]
+  stockMovements     StockMovement[]
 
   @@index([clinicId])
   @@map("user")
@@ -241,20 +244,32 @@ model MedicalRecord {
   @@map("medical_record")
 }
 
-/// Catálogo de medicamentos da clínica (o estoque entra no passo 3).
+enum ProductCategory {
+  MEDICAMENTO
+  VACINA
+  MATERIAL
+  OUTRO
+}
+
+/// Catálogo de produtos da clínica: medicamentos, vacinas e materiais.
+/// O estoque é contado na mesma unidade da dose (ml, comprimido, dose...).
 model Medication {
-  id               String   @id @default(cuid())
+  id               String          @id @default(cuid())
   clinicId         String
-  clinic           Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  clinic           Clinic          @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   name             String
+  category         ProductCategory @default(MEDICAMENTO)
   activeIngredient String?
   presentation     String? // ex.: "Comprimido 50 mg", "Frasco 10 ml"
-  unit             String // unidade da dose: ml, comprimido, mg...
-  active           Boolean  @default(true)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  unit             String // unidade da dose e do estoque: ml, comprimido, mg...
+  minStock         Decimal         @default(0) @db.Decimal(12, 3) // alerta de estoque baixo
+  active           Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   administrations MedicationAdministration[]
+  batches         StockBatch[]
+  movements       StockMovement[]
 
   @@unique([clinicId, name])
   @@map("medication")
@@ -286,7 +301,63 @@ model MedicationAdministration {
   notes        String?
   createdAt    DateTime            @default(now())
 
+  stockMovements StockMovement[]
+
   @@index([recordId])
   @@index([clinicId, medicationId])
   @@map("medication_administration")
+}
+
+// ---------------------------------------------------------------------------
+// Estoque
+// ---------------------------------------------------------------------------
+
+/// Um lote de um produto, com a quantidade que ainda resta e a validade.
+model StockBatch {
+  id              String     @id @default(cuid())
+  clinicId        String
+  clinic          Clinic     @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  medicationId    String
+  medication      Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  lot             String?
+  expiresAt       DateTime?  @db.Date
+  initialQuantity Decimal    @db.Decimal(12, 3)
+  quantity        Decimal    @db.Decimal(12, 3) // quanto ainda resta neste lote
+  createdAt       DateTime   @default(now())
+
+  movements StockMovement[]
+
+  @@index([clinicId, medicationId])
+  @@index([clinicId, expiresAt])
+  @@map("stock_batch")
+}
+
+enum StockMovementType {
+  ENTRADA
+  SAIDA // perda, vencimento, uso interno
+  AJUSTE // contagem de inventário
+  APLICACAO // baixa automática ao aplicar em um atendimento
+}
+
+/// Toda mudança de estoque. O saldo de um produto é a soma de `quantity` (positivo entra, negativo sai).
+model StockMovement {
+  id               String                    @id @default(cuid())
+  clinicId         String
+  clinic           Clinic                    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  medicationId     String
+  medication       Medication                @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  batchId          String?
+  batch            StockBatch?               @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  administrationId String?
+  administration   MedicationAdministration? @relation(fields: [administrationId], references: [id], onDelete: SetNull)
+  userId           String?
+  user             User?                     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type             StockMovementType
+  quantity         Decimal                   @db.Decimal(12, 3)
+  notes            String?
+  createdAt        DateTime                  @default(now())
+
+  @@index([clinicId, medicationId, createdAt])
+  @@index([clinicId, createdAt])
+  @@map("stock_movement")
 }
