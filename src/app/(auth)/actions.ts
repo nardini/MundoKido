@@ -1,0 +1,40 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { APIError } from "better-auth/api";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import type { FormState } from "@/lib/form-state";
+
+
+function keep(formData: FormData, names: string[]) {
+  return Object.fromEntries(names.map((name) => [name, String(formData.get(name) ?? "")]));
+}
+
+const signInSchema = z.object({
+  email: z.email("Informe um e-mail válido."),
+  password: z.string().min(1, "Informe a senha."),
+});
+
+export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = signInSchema.safeParse(Object.fromEntries(formData));
+  const fields = keep(formData, ["email"]);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+
+  try {
+    await auth.api.signInEmail({ body: parsed.data });
+  } catch (error) {
+    if (error instanceof APIError) {
+      if (error.status === "FORBIDDEN") return { error: error.message, fields };
+      return { error: "E-mail ou senha incorretos.", fields };
+    }
+    throw error;
+  }
+  redirect("/painel");
+}
+
+export async function signOut() {
+  await auth.api.signOut({ headers: await headers() });
+  redirect("/entrar");
+}
