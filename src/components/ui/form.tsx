@@ -11,13 +11,27 @@ export function Select({ className, ...props }: React.ComponentProps<"select">) 
   return <select className={cn(fieldBase, "h-10", className)} {...props} />;
 }
 
+export function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
+  return <textarea className={cn(fieldBase, "min-h-20", className)} rows={3} {...props} />;
+}
+
 export function Label({ className, ...props }: React.ComponentProps<"label">) {
   return <label className={cn("mb-1.5 block text-sm font-medium text-slate-700", className)} {...props} />;
 }
 
-export function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
+export function Field({
+  label,
+  htmlFor,
+  children,
+  className,
+}: {
+  label: string;
+  htmlFor: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <div>
+    <div className={className}>
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
     </div>

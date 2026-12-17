@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, CalendarDays, LayoutDashboard, PackageSearch, PawPrint, Pill, UserCog } from "lucide-react";
+import { Building2, CalendarDays, LayoutDashboard, PackageSearch, PawPrint, Pill, Stethoscope, UserCog } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CLINIC_ROLES, type Role } from "@/lib/roles";
 
@@ -13,9 +13,10 @@ type Item = { href: string; label: string; icon: typeof LayoutDashboard; roles?:
 const items: Item[] = [
   { href: "/painel", label: "Visão geral", icon: LayoutDashboard },
   { href: "/painel/clinicas", label: "Clínicas", icon: Building2, roles: ["ADMIN_SISTEMA"] },
-  { href: "/painel/agenda", label: "Agenda", icon: CalendarDays, roles: CLINIC, soon: true },
-  { href: "/painel/tutores", label: "Tutores e pets", icon: PawPrint, roles: CLINIC, soon: true },
-  { href: "/painel/prontuario", label: "Prontuário", icon: Pill, roles: ["ADMIN_CLINICA", "VETERINARIO"], soon: true },
+  { href: "/painel/agenda", label: "Agenda", icon: CalendarDays, roles: CLINIC },
+  { href: "/painel/tutores", label: "Tutores e pets", icon: PawPrint, roles: CLINIC },
+  { href: "/painel/prontuario", label: "Prontuário", icon: Stethoscope, roles: ["ADMIN_CLINICA", "VETERINARIO"] },
+  { href: "/painel/medicamentos", label: "Medicamentos", icon: Pill, roles: ["ADMIN_CLINICA", "VETERINARIO"] },
   { href: "/painel/estoque", label: "Estoque", icon: PackageSearch, roles: CLINIC, soon: true },
   { href: "/painel/usuarios", label: "Equipe", icon: UserCog, roles: ["ADMIN_CLINICA"] },
 ];
@@ -28,7 +29,8 @@ export function PanelNav({ role }: { role: Role }) {
       {items
         .filter((item) => !item.roles || item.roles.includes(role))
         .map(({ href, label, icon: Icon, soon }) => {
-          const active = href === "/painel" ? pathname === href : pathname.startsWith(href);
+          const active =
+            href === "/painel" ? pathname === href : pathname.startsWith(href) || (href === "/painel/tutores" && pathname.startsWith("/painel/pets"));
           if (soon) {
             return (
               <span key={href} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-400" title="Em breve">
