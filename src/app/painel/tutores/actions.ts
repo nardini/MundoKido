@@ -1,0 +1,104 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import type { FormState } from "@/lib/form-state";
+import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
+import { SEXES, SPECIES } from "@/lib/labels";
+import { requireClinicUser } from "@/lib/session";
+
+const tutorSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome do tutor."),
+  phone: z.string().trim().min(8, "Informe um telefone válido."),
+  email: z.union([z.literal(""), z.email("Informe um e-mail válido.")]).transform((v) => v || null),
+  cpf: optionalText,
+  address: optionalText,
+  notes: optionalText,
+});
+
+const TUTOR_FIELDS = ["name", "phone", "email", "cpf", "address", "notes"];
+
+/** Cria (tutorId null) ou atualiza um tutor da clínica de quem está logado. */
+export async function saveTutor(tutorId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireClinicUser();
+  const fields = formFields(formData, TUTOR_FIELDS);
+  const parsed = tutorSchema.safeParse(fields);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+
+  if (tutorId) {
+    const { count } = await db.tutor.updateMany({ where: { id: tutorId, clinicId: user.clinicId }, data: parsed.data });
+    if (!count) return { error: "Tutor não encontrado." };
+    revalidatePath(`/painel/tutores/${tutorId}`);
+    return { success: "Dados do tutor salvos.", fields };
+  }
+
+  const tutor = await db.tutor.create({ data: { ...parsed.data, clinicId: user.clinicId } });
+  redirect(`/painel/tutores/${tutor.id}?novo=1`);
+}
+
+const petSchema = z.object({
+  name: z.string().trim().min(1, "Informe o nome do pet."),
+  species: z.enum(SPECIES, "Escolha a espécie."),
+  sex: z.enum(SEXES),
+  breed: optionalText,
+  color: optionalText,
+  birthDate: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value) return null;
+      const date = new Date(`${value}T00:00:00Z`);
+      if (Number.isNaN(date.getTime()) || date > new Date()) {
+        ctx.addIssue({ code: "custom", message: "Data de nascimento inválida." });
+        return z.NEVER;
+      }
+      return date;
+    }),
+  weightKg: optionalDecimal("Peso", 2000),
+  neutered: z.string().optional().transform((value) => value === "on"),
+  notes: optionalText,
+});
+
+const PET_FIELDS = ["name", "species", "sex", "breed", "color", "birthDate", "weightKg", "notes"];
+
+/** Cria um pet para o tutor (petId null) ou atualiza um pet existente. */
+export async function savePet(
+  target: { tutorId: string; petId: string | null },
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await requireClinicUser();
+  const fields = formFields(formData, PET_FIELDS);
+  const parsed = petSchema.safeParse({ ...fields, neutered: formData.get("neutered") ?? undefined });
+  if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+
+  const tutor = await db.tutor.findFirst({ where: { id: target.tutorId, clinicId: user.clinicId }, select: { id: true } });
+  if (!tutor) return { error: "Tutor não encontrado." };
+
+  if (target.petId) {
+    const { count } = await db.pet.updateMany({
+      where: { id: target.petId, clinicId: user.clinicId },
+      data: parsed.data,
+    });
+    if (!count) return { error: "Pet não encontrado." };
+    revalidatePath(`/painel/pets/${target.petId}`);
+    return { success: "Dados do pet salvos.", fields };
+  }
+
+  await db.pet.create({ data: { ...parsed.data, tutorId: tutor.id, clinicId: user.clinicId } });
+  revalidatePath(`/painel/tutores/${tutor.id}`);
+  return { success: `${parsed.data.name} foi cadastrado(a).` };
+}
+
+/** Marca um pet como inativo (falecido ou não atendido mais) ou reativa. */
+export async function togglePetActive(formData: FormData) {
+  const user = await requireClinicUser();
+  const petId = z.string().min(1).parse(formData.get("petId"));
+  const pet = await db.pet.findFirst({ where: { id: petId, clinicId: user.clinicId } });
+  if (!pet) return;
+  await db.pet.update({ where: { id: pet.id }, data: { active: !pet.active } });
+  revalidatePath(`/painel/pets/${pet.id}`);
+  revalidatePath(`/painel/tutores/${pet.tutorId}`);
+}
