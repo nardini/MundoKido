@@ -7,7 +7,8 @@ import { PrismaClient } from "../src/generated/prisma/client";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
-const DEMO_PASSWORD = "vetclin123";
+// Em um site publicado, defina SEED_PASSWORD para não usar a senha padrão.
+const DEMO_PASSWORD = process.env.SEED_PASSWORD ?? "vetclin123";
 
 const people = [
   { name: "Ana Administradora", email: "admin@vetclin.dev", role: "ADMIN_CLINICA" as const },
@@ -16,6 +17,12 @@ const people = [
 ];
 
 async function main() {
+  // No deploy (Vercel), o seed só roda se SEED_DEMO=true.
+  if (process.env.VERCEL && process.env.SEED_DEMO !== "true") {
+    console.log("SEED_DEMO não está ativo: pulando os dados de demonstração.");
+    return;
+  }
+
   const clinic = await db.clinic.upsert({
     where: { slug: "clinica-demo" },
     update: {},
