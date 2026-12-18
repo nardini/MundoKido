@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { CATEGORY_LABELS, formatDecimal } from "@/lib/labels";
@@ -15,8 +16,14 @@ export default async function MedicationsPage() {
   const medications = await db.medication.findMany({
     where: { clinicId: user.clinicId },
     orderBy: [{ active: "desc" }, { name: "asc" }],
-    include: { _count: { select: { administrations: true } } },
+    include: {
+      _count: { select: { administrations: true } },
+      similars: { select: { similar: { select: { name: true } } } },
+    },
   });
+  const similarOptions = medications
+    .filter((m) => m.category === "MEDICAMENTO" && m.active)
+    .map((m) => ({ value: m.id, label: m.name, hint: [m.activeIngredient, m.presentation].filter(Boolean).join(" · ") || null }));
 
   return (
     <div className="space-y-6">
@@ -26,7 +33,7 @@ export default async function MedicationsPage() {
       />
       <Card>
         <h2 className="mb-4 font-semibold">Novo produto</h2>
-        <MedicationForm />
+        <MedicationForm similarOptions={similarOptions} />
       </Card>
       {medications.length === 0 ? (
         <EmptyState>Nenhum produto no catálogo ainda.</EmptyState>
@@ -48,8 +55,11 @@ export default async function MedicationsPage() {
               {medications.map((m) => (
                 <tr key={m.id} className={m.active ? "" : "text-slate-400"}>
                   <td className="px-6 py-3">
-                    <p className="font-medium text-slate-900">{m.name}</p>
+                    <Link href={`/painel/medicamentos/${m.id}`} className="font-medium text-slate-900 hover:text-teal-700">{m.name}</Link>
                     {m.activeIngredient && <p className="text-xs text-slate-500">{m.activeIngredient}</p>}
+                    {m.similars.length > 0 && (
+                      <p className="text-xs text-slate-500">Similares: {m.similars.map((s) => s.similar.name).join(", ")}</p>
+                    )}
                   </td>
                   <td className="px-6 py-3">{CATEGORY_LABELS[m.category]}</td>
                   <td className="px-6 py-3">{m.presentation ?? "—"}</td>
@@ -59,6 +69,7 @@ export default async function MedicationsPage() {
                   <td className="px-6 py-3 text-right">
                     <div className="flex items-center justify-end gap-2">
                       {!m.active && <Badge className="bg-slate-100 text-slate-600 ring-slate-200">Inativo</Badge>}
+                      <Link href={`/painel/medicamentos/${m.id}`} className={buttonClasses("ghost", "sm")}>Editar</Link>
                       <form action={toggleMedicationActive}>
                         <input type="hidden" name="medicationId" value={m.id} />
                         <Button type="submit" size="sm" variant="ghost">{m.active ? "Desativar" : "Reativar"}</Button>

@@ -20,7 +20,7 @@ export default async function StockItemPage({ params }: PageProps<"/painel/estoq
   const product = await db.medication.findFirst({ where: { id, clinicId: user.clinicId } });
   if (!product) notFound();
 
-  const [balanceDecimal, batches, movements] = await Promise.all([
+  const [balanceDecimal, batches, movements, similars] = await Promise.all([
     stockBalance(db, user.clinicId, product.id),
     db.stockBatch.findMany({
       where: { clinicId: user.clinicId, medicationId: product.id, quantity: { gt: 0 } },
@@ -36,7 +36,18 @@ export default async function StockItemPage({ params }: PageProps<"/painel/estoq
         administration: { select: { recordId: true, record: { select: { pet: { select: { name: true } } } } } },
       },
     }),
+    db.medicationSimilar.findMany({
+      where: { medicationId: product.id, similar: { active: true } },
+      select: { similar: { select: { id: true, name: true, unit: true, presentation: true } } },
+    }),
   ]);
+  const similarBalances = similars.length
+    ? await db.stockMovement.groupBy({
+        by: ["medicationId"],
+        where: { clinicId: user.clinicId, medicationId: { in: similars.map((s) => s.similar.id) } },
+        _sum: { quantity: true },
+      })
+    : [];
 
   const balance = Number(balanceDecimal);
   const minStock = Number(product.minStock);
@@ -81,6 +92,33 @@ export default async function StockItemPage({ params }: PageProps<"/painel/estoq
           <p className="mt-2 text-3xl font-semibold tabular-nums">{batches.length}</p>
         </Card>
       </div>
+
+      {similars.length > 0 && (
+        <Card className={cn("p-5", status !== "OK" && "ring-amber-300")}>
+          <h2 className="font-semibold">Similares</h2>
+          <p className="mb-3 text-sm text-slate-500">
+            {status === "OK" ? "Alternativas cadastradas para este medicamento." : "Este produto está acabando. Estas alternativas podem substituí-lo:"}
+          </p>
+          <ul className="flex flex-wrap gap-2">
+            {similars.map(({ similar }) => {
+              const qty = Number(similarBalances.find((b) => b.medicationId === similar.id)?._sum.quantity ?? 0);
+              return (
+                <li key={similar.id}>
+                  <Link
+                    href={`/painel/estoque/${similar.id}`}
+                    className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200 hover:bg-teal-50 hover:ring-teal-200"
+                  >
+                    <span className="font-medium text-slate-900">{similar.name}</span>
+                    <span className={cn("tabular-nums", qty > 0 ? "text-teal-700" : "text-red-600")}>
+                      {formatDecimal(qty, 3)} {similar.unit}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

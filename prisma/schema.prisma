@@ -39,6 +39,8 @@ model Clinic {
   administrations MedicationAdministration[]
   stockBatches    StockBatch[]
   stockMovements  StockMovement[]
+  openingHours    OpeningHours[]
+  specialDays     SpecialDay[]
 
   @@map("clinic")
 }
@@ -46,18 +48,39 @@ model Clinic {
 // Tabelas abaixo seguem o formato esperado pelo Better Auth (user, session, account, verification).
 
 model User {
-  id            String    @id
+  id            String   @id
   name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
+  email         String   @unique
+  emailVerified Boolean  @default(false)
   image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   role     Role    @default(RECEPCAO)
   active   Boolean @default(true)
   clinicId String? // vazio só para ADMIN_SISTEMA
   clinic   Clinic? @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  // Ficha da pessoa da equipe
+  cpf               String?
+  rg                String?
+  birthDate         DateTime? @db.Date
+  phone             String?
+  crmv              String? // só veterinários
+  crmvUf            String?
+  specialty         String?
+  hiredAt           DateTime? @db.Date
+  emergencyName     String?
+  emergencyPhone    String?
+  emergencyRelation String?
+  zipCode           String?
+  street            String?
+  addressNumber     String?
+  complement        String?
+  district          String?
+  city              String?
+  state             String?
+  notes             String?
 
   sessions Session[]
   accounts Account[]
@@ -270,6 +293,8 @@ model Medication {
   administrations MedicationAdministration[]
   batches         StockBatch[]
   movements       StockMovement[]
+  similars        MedicationSimilar[]        @relation("SimilarFrom")
+  similarOf       MedicationSimilar[]        @relation("SimilarTo")
 
   @@unique([clinicId, name])
   @@map("medication")
@@ -360,4 +385,46 @@ model StockMovement {
   @@index([clinicId, medicationId, createdAt])
   @@index([clinicId, createdAt])
   @@map("stock_movement")
+}
+
+// Medicamentos similares (guardado nos dois sentidos: A -> B e B -> A)
+model MedicationSimilar {
+  medicationId String
+  medication   Medication @relation("SimilarFrom", fields: [medicationId], references: [id], onDelete: Cascade)
+  similarId    String
+  similar      Medication @relation("SimilarTo", fields: [similarId], references: [id], onDelete: Cascade)
+
+  @@id([medicationId, similarId])
+  @@index([similarId])
+  @@map("medication_similar")
+}
+
+// Horário de funcionamento semanal (0 = domingo ... 6 = sábado)
+model OpeningHours {
+  id       String  @id @default(cuid())
+  clinicId String
+  clinic   Clinic  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  weekday  Int
+  open     Boolean @default(true)
+  opensAt  String  @default("08:00") // "HH:mm"
+  closesAt String  @default("18:00")
+
+  @@unique([clinicId, weekday])
+  @@map("opening_hours")
+}
+
+// Dias com horário diferente: feriados, folgas, plantões
+model SpecialDay {
+  id        String   @id @default(cuid())
+  clinicId  String
+  clinic    Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  open      Boolean  @default(false)
+  opensAt   String?
+  closesAt  String?
+  note      String
+  createdAt DateTime @default(now())
+
+  @@unique([clinicId, date])
+  @@map("special_day")
 }

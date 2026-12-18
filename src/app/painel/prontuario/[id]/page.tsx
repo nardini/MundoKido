@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { SpeciesIcon } from "@/components/species-icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/dates";
-import { ROUTE_LABELS, SPECIES_LABELS, formatDecimal } from "@/lib/labels";
+import { ROUTE_LABELS, formatDecimal } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Atendimento" };
@@ -43,9 +44,10 @@ export default async function RecordPage({ params, searchParams }: PageProps<"/p
 
       <Card className="space-y-5">
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600">
-          <span>
-            <Link href={`/painel/pets/${record.pet.id}`} className="font-medium text-teal-700 hover:underline">{record.pet.name}</Link>{" "}
-            ({SPECIES_LABELS[record.pet.species]}) · Tutor: {record.pet.tutor.name}
+          <span className="inline-flex items-center gap-1.5">
+            <SpeciesIcon species={record.pet.species} className="text-slate-500" />
+            <Link href={`/painel/pets/${record.pet.id}`} className="font-medium text-teal-700 hover:underline">{record.pet.name}</Link>
+            · Tutor: {record.pet.tutor.name}
           </span>
           {record.weightKg && <span>Peso: {formatDecimal(record.weightKg)} kg</span>}
           {record.temperatureC && <span>Temperatura: {formatDecimal(record.temperatureC, 1)} °C</span>}
