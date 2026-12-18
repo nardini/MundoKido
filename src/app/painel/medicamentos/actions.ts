@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
-import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
+import { formFields, optionalDecimal, optionalMoney, optionalText } from "@/lib/forms";
 import { CATEGORIES } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 
@@ -18,9 +18,10 @@ const schema = z.object({
   activeIngredient: optionalText,
   presentation: optionalText,
   unit: z.string().trim().min(1, "Informe a unidade da dose (ml, comprimido, mg...)."),
+  salePrice: optionalMoney("Preço de venda"),
 });
 
-const FIELDS = ["name", "category", "activeIngredient", "presentation", "unit", "minStock"];
+const FIELDS = ["name", "category", "activeIngredient", "presentation", "unit", "minStock", "salePrice"];
 
 /** Cria (medicationId null) ou atualiza um produto, junto com a lista de similares. */
 export async function saveMedication(medicationId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { SpeciesIcon } from "@/components/species-icon";
 import Link from "next/link";
+import { History, Printer } from "lucide-react";
+import { buttonClasses } from "@/components/ui/button";
+import { PrintPrompt } from "@/components/print-prompt";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -22,6 +25,7 @@ export default async function RecordPage({ params, searchParams }: PageProps<"/p
       vet: { select: { name: true } },
       appointment: { select: { id: true, reason: true } },
       administrations: { include: { medication: true }, orderBy: { createdAt: "asc" } },
+      prescriptionPrints: { include: { printedBy: { select: { name: true } } }, orderBy: { printedAt: "desc" } },
     },
   });
   if (!record) notFound();
@@ -39,7 +43,21 @@ export default async function RecordPage({ params, searchParams }: PageProps<"/p
         title={`Atendimento de ${record.pet.name}`}
         description={`${formatDateTime(record.date, user.timezone)} · ${record.vet.name}`}
         back={{ href: `/painel/pets/${record.pet.id}`, label: "Ficha do pet" }}
+        actions={
+          <a href={`/imprimir/receituario/${record.id}`} target="_blank" rel="noopener" className={buttonClasses("secondary")}>
+            <Printer className="size-4" aria-hidden /> Receituário
+          </a>
+        }
       />
+      {novo && record.administrations.length > 0 && (
+        <PrintPrompt
+          title="Imprimir o receituário?"
+          text={`O atendimento foi concluído com ${record.administrations.length} ${record.administrations.length === 1 ? "medicamento" : "medicamentos"}. Você pode imprimir agora ou depois, pelo botão Receituário nesta página.`}
+          printHref={`/imprimir/receituario/${record.id}?imprimir=1`}
+          printLabel="Imprimir receituário"
+          closeHref={`/painel/prontuario/${record.id}`}
+        />
+      )}
       {novo && <p role="status" className="rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-800">Atendimento salvo no prontuário.</p>}
 
       <Card className="space-y-5">
@@ -91,6 +109,24 @@ export default async function RecordPage({ params, searchParams }: PageProps<"/p
               ))}
             </tbody>
           </table>
+        )}
+      </Card>
+
+      <Card className="p-0">
+        <h2 className="flex items-center gap-2 border-b border-slate-200 px-6 py-4 font-semibold">
+          <History className="size-4 text-slate-500" aria-hidden /> Impressões do receituário
+        </h2>
+        {record.prescriptionPrints.length === 0 ? (
+          <p className="px-6 py-4 text-sm text-slate-500">O receituário deste atendimento ainda não foi impresso.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100 text-sm">
+            {record.prescriptionPrints.map((p) => (
+              <li key={p.id} className="flex flex-wrap justify-between gap-2 px-6 py-3">
+                <span>Impresso por <strong className="font-medium">{p.printedBy.name}</strong></span>
+                <span className="text-slate-500">{formatDateTime(p.printedAt, user.timezone)}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
     </div>

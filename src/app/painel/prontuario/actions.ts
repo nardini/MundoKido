@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -8,6 +9,7 @@ import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
 import { ROUTES } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 import { consumeStock } from "@/lib/stock";
+import { createChargeForRecord } from "@/lib/finance";
 
 const administrationSchema = z.object({
   medicationId: z.string().min(1, "Escolha o medicamento."),
@@ -106,8 +108,23 @@ export async function createRecord(
     if (data.weightKg !== null) {
       await tx.pet.update({ where: { id: pet.id }, data: { weightKg: data.weightKg } });
     }
+    // Cobrança em aberto para a recepção receber (consulta + produtos com preço de venda).
+    await createChargeForRecord(tx, { clinicId: user.clinicId, recordId: created.id, userId: user.id });
     return created;
   });
 
   redirect(`/painel/prontuario/${record.id}?novo=1`);
+}
+
+/** Guarda no histórico que o receituário do atendimento foi impresso (quem e quando). */
+export async function registerPrescriptionPrint(recordId: string) {
+  const user = await requireClinicUser(["ADMIN_CLINICA", "VETERINARIO"]);
+  const record = await db.medicalRecord.findFirst({ where: { id: recordId, clinicId: user.clinicId }, select: { id: true } });
+  if (!record) return { ok: false as const };
+  const print = await db.prescriptionPrint.create({
+    data: { clinicId: user.clinicId, recordId: record.id, printedById: user.id },
+    select: { printedAt: true },
+  });
+  revalidatePath(`/painel/prontuario/${record.id}`);
+  return { ok: true as const, printedAt: print.printedAt.toISOString() };
 }

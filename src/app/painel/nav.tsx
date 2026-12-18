@@ -16,6 +16,11 @@ import {
   Pill,
   Stethoscope,
   UserCog,
+  Wallet,
+  Receipt,
+  Tags,
+  Banknote,
+  Landmark,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CLINIC_ROLES, type Role } from "@/lib/roles";
@@ -30,6 +35,8 @@ type Item = {
   roles?: Role[];
   /** Outras rotas que também marcam o item como ativo. */
   also?: string[];
+  /** Só fica ativo na própria rota (não nas sub-rotas), fora as de `also`. */
+  exact?: boolean;
   children?: Item[];
 };
 
@@ -65,6 +72,17 @@ const items: Item[] = [
     roles: CLINIC,
     children: [{ href: "/painel/medicamentos", label: "Produtos", icon: Pill, roles: VET_ADMIN }],
   },
+  {
+    label: "Financeiro",
+    icon: Wallet,
+    roles: ["ADMIN_CLINICA", "RECEPCAO"],
+    children: [
+      { href: "/painel/financeiro", label: "Cobranças", icon: Receipt, exact: true, also: ["/painel/financeiro/cobrancas"] },
+      { href: "/painel/financeiro/servicos", label: "Serviços e preços", icon: Tags, roles: ["ADMIN_CLINICA"] },
+      { href: "/painel/financeiro/folha", label: "Folha", icon: Banknote, roles: ["ADMIN_CLINICA"] },
+      { href: "/painel/financeiro/fiscal", label: "Dados fiscais", icon: Landmark, roles: ["ADMIN_CLINICA"] },
+    ],
+  },
 ];
 
 function visible(list: Item[], role: Role): Item[] {
@@ -76,7 +94,9 @@ function visible(list: Item[], role: Role): Item[] {
 function isActive(item: Item, pathname: string) {
   if (!item.href) return false;
   if (item.href === "/painel") return pathname === "/painel";
-  return [item.href, ...(item.also ?? [])].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  if (item.exact && pathname === item.href) return true;
+  const prefixes = item.exact ? (item.also ?? []) : [item.href, ...(item.also ?? [])];
+  return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 /** O item ou algum dos seus filhos está na página atual. */

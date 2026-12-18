@@ -5,7 +5,11 @@ import { Mail, MapPin, Phone } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { Badge, Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
-import { formatAge } from "@/lib/dates";
+import { formatAge, formatDate } from "@/lib/dates";
+import { formatMoney } from "@/lib/finance-labels";
+import { tutorBalance } from "@/lib/finance-queries";
+import { buttonClasses } from "@/components/ui/button";
+import { ChargeBadge } from "../../financeiro/charge-badge";
 import { SEX_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 import { PetForm, Reveal, TutorForm } from "../forms";
@@ -22,6 +26,17 @@ export default async function TutorPage({ params, searchParams }: PageProps<"/pa
     include: { pets: { orderBy: [{ active: "desc" }, { name: "asc" }] } },
   });
   if (!tutor) notFound();
+
+  const seesFinance = user.role === "ADMIN_CLINICA" || user.role === "RECEPCAO";
+  const charges = seesFinance
+    ? await db.charge.findMany({
+        where: { clinicId: user.clinicId, tutorId: tutor.id, status: { not: "CANCELADA" } },
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        include: { pet: { select: { name: true } } },
+      })
+    : [];
+  const balance = seesFinance ? await tutorBalance(user.clinicId, tutor.id) : 0;
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -82,6 +97,40 @@ export default async function TutorPage({ params, searchParams }: PageProps<"/pa
           </div>
         )}
       </section>
+
+      {seesFinance && (
+        <Card className="p-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+            <div>
+              <h2 className="font-semibold">Financeiro</h2>
+              <p className={balance > 0 ? "text-sm font-medium text-amber-700" : "text-sm text-slate-500"}>
+                {balance > 0 ? `Saldo devedor: ${formatMoney(balance)}` : "Nada em aberto"}
+              </p>
+            </div>
+            <Link href={`/painel/financeiro/cobrancas/nova?tutor=${tutor.id}`} className={buttonClasses("secondary", "sm")}>Nova cobrança</Link>
+          </div>
+          {charges.length === 0 ? (
+            <p className="px-6 py-4 text-sm text-slate-500">Nenhuma cobrança ainda.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 text-sm">
+              {charges.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/painel/financeiro/cobrancas/${c.id}`} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 hover:bg-slate-50">
+                    <span>
+                      <span className="font-medium">#{c.number}</span> · {formatDate(c.createdAt, user.timezone)}
+                      {c.pet && <> · {c.pet.name}</>}
+                    </span>
+                    <span className="flex items-center gap-3">
+                      <span className="tabular-nums">{formatMoney(c.total)}</span>
+                      <ChargeBadge status={c.status} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
 
       <Card>
         <h2 className="mb-4 font-semibold">Cadastrar pet</h2>

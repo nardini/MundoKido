@@ -5,6 +5,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { hashPassword } from "better-auth/crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { refreshDemoClinic } from "../src/lib/demo-data";
+import { seedFinance } from "./seed-finance";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
@@ -57,6 +58,7 @@ async function main() {
   await seedHistory(clinic.id);
   await seedExtras(clinic.id);
   await refreshDemoClinic(db);
+  await seedFinance(db, clinic.id);
 
   console.log(`Clínica demo pronta. Logins: ${accounts.map((p) => p.email).join(", ")} (senha: ${DEMO_PASSWORD})`);
 }

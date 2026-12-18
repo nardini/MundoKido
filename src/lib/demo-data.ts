@@ -36,10 +36,49 @@ export async function refreshDemoClinic(db: PrismaClient, slug = "clinica-demo")
   const startOfToday = spTime(today, "00:00");
   const stale = await db.appointment.findMany({
     where: { clinicId, status: { in: ["AGENDADA", "CONFIRMADA"] }, startsAt: { lt: startOfToday } },
-    select: { id: true },
+    select: { id: true, startsAt: true, reason: true, petId: true, pet: { select: { name: true, tutorId: true } } },
+    orderBy: { startsAt: "asc" },
   });
+  const consulta = await db.serviceItem.findFirst({ where: { clinicId, isDefault: true, active: true } });
   for (const [index, a] of stale.entries()) {
-    await db.appointment.update({ where: { id: a.id }, data: { status: index % 5 === 4 ? "FALTOU" : "CONCLUIDA" } });
+    const done = index % 5 !== 4;
+    await db.appointment.update({ where: { id: a.id }, data: { status: done ? "CONCLUIDA" : "FALTOU" } });
+    // Consulta concluída gera cobrança; quase todas pagas na hora, algumas ficam em aberto para a recepção.
+    if (done && consulta && reception) {
+      await db.$transaction(async (tx) => {
+        const last = await tx.charge.aggregate({ where: { clinicId }, _max: { number: true } });
+        const lastReceipt = await tx.payment.aggregate({ where: { clinicId }, _max: { receiptNumber: true } });
+        const paid = index % 4 !== 1;
+        await tx.charge.create({
+          data: {
+            clinicId,
+            number: (last._max.number ?? 0) + 1,
+            tutorId: a.pet.tutorId,
+            petId: a.petId,
+            appointmentId: a.id,
+            description: `Atendimento de ${a.pet.name} · ${a.reason}`,
+            createdById: reception.id,
+            createdAt: a.startsAt,
+            total: consulta.price,
+            paid: paid ? consulta.price : 0,
+            status: paid ? "PAGA" : "ABERTA",
+            items: { create: { kind: "SERVICO", serviceId: consulta.id, description: consulta.name, quantity: 1, unitPrice: consulta.price, total: consulta.price } },
+            ...(paid && {
+              payments: {
+                create: {
+                  clinicId,
+                  receiptNumber: (lastReceipt._max.receiptNumber ?? 0) + 1,
+                  amount: consulta.price,
+                  method: index % 3 === 0 ? "DINHEIRO" : "PIX",
+                  paidAt: new Date(a.startsAt.getTime() + 40 * 60_000),
+                  receivedById: reception.id,
+                },
+              },
+            }),
+          },
+        });
+      });
+    }
   }
 
   // 2) Próximos 14 dias: cada dia útil sem consulta ganha de 1 a 3.

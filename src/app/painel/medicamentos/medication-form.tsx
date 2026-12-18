@@ -56,6 +56,9 @@ export function MedicationForm({
         <Field label="Estoque mínimo" htmlFor="minStock">
           <Input id="minStock" name="minStock" inputMode="decimal" defaultValue={v.minStock} placeholder="Avisar quando ficar abaixo de..." />
         </Field>
+        <Field label="Preço de venda por unidade (R$)" htmlFor="salePrice">
+          <Input id="salePrice" name="salePrice" inputMode="decimal" defaultValue={v.salePrice} placeholder="Ex.: 4,50" />
+        </Field>
         {category === "MEDICAMENTO" && (
           <div className="sm:col-span-3">
             <Field label="Similares" htmlFor="similars">

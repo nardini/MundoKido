@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarClock, ExternalLink, FileText, Phone, Stethoscope, UserRound } from "lucide-react";
+import { CalendarClock, ExternalLink, FileText, Phone, Printer, Stethoscope, UserRound } from "lucide-react";
 import { SpeciesIcon } from "@/components/species-icon";
 import { buttonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
@@ -79,6 +79,11 @@ export async function AppointmentPanel({ id, user, closeHref }: { id: string; us
             <Link href={`/painel/prontuario/${appointment.medicalRecord.id}`} className={buttonClasses("secondary", "sm")}>
               <FileText className="size-4" aria-hidden /> Ver prontuário
             </Link>
+          )}
+          {appointment.medicalRecord && canTreat && (
+            <a href={`/imprimir/receituario/${appointment.medicalRecord.id}`} target="_blank" rel="noopener" className={buttonClasses("secondary", "sm")}>
+              <Printer className="size-4" aria-hidden /> Receituário
+            </a>
           )}
           <StatusButtons appointmentId={appointment.id} status={appointment.status} />
         </div>

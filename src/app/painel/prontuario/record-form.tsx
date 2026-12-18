@@ -106,7 +106,7 @@ export function RecordForm({
         <input type="hidden" name="medications" value={payload} />
       </fieldset>
 
-      <Button type="submit" disabled={pending}>{pending ? "Salvando..." : "Salvar atendimento"}</Button>
+      <Button type="submit" disabled={pending}>{pending ? "Salvando..." : appointmentId ? "Concluir atendimento" : "Salvar atendimento"}</Button>
     </form>
   );
 }
