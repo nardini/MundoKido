@@ -1,8 +1,9 @@
 export type AgendaView = "mes" | "semana" | "dia";
 
-export function agendaHref(view: AgendaView, day: string, vet?: string) {
+export function agendaHref(view: AgendaView, day: string, vet?: string, consulta?: string) {
   const params = new URLSearchParams({ visao: view, data: day });
   if (vet) params.set("vet", vet);
+  if (consulta) params.set("consulta", consulta);
   return `/painel/agenda?${params}`;
 }
 

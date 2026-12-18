@@ -32,7 +32,17 @@ function slots(from: string, to: string, step = 15) {
 }
 
 /** Data (calendário) + horário (lista com os horários em que a clínica atende). */
-function DateTimeField({ defaultValue, hours, today }: { defaultValue?: string; hours: ClinicHours; today: string }) {
+function DateTimeField({
+  defaultValue,
+  hours,
+  today,
+  compact = false,
+}: {
+  defaultValue?: string;
+  hours: ClinicHours;
+  today: string;
+  compact?: boolean;
+}) {
   const [date, setDate] = useState(defaultValue?.slice(0, 10) ?? "");
   const [time, setTime] = useState(defaultValue?.slice(11, 16) ?? "");
   const day = date ? hoursOn(date, hours) : null;
@@ -40,8 +50,8 @@ function DateTimeField({ defaultValue, hours, today }: { defaultValue?: string; 
   if (time && !options.includes(time)) options.unshift(time);
 
   return (
-    <div className="space-y-2 sm:col-span-2">
-      <div className="grid gap-4 sm:grid-cols-2">
+    <div className={compact ? "space-y-2" : "space-y-2 sm:col-span-2"}>
+      <div className="grid grid-cols-2 gap-4">
         <Field label="Data" htmlFor="date">
           <DatePicker
             id="date"
@@ -83,6 +93,7 @@ export function AppointmentForm({
   initial = {},
   hours,
   today,
+  compact = false,
 }: {
   appointmentId?: string | null;
   pets: Option[];
@@ -90,8 +101,11 @@ export function AppointmentForm({
   initial?: Record<string, string | undefined>;
   hours: ClinicHours;
   today: string;
+  /** Uma coluna só (para o painel lateral da agenda). */
+  compact?: boolean;
 }) {
   const [state, action, pending] = useActionState(saveAppointment.bind(null, appointmentId), null as FormState);
+  const wide = compact ? "" : "sm:col-span-2";
   const v: Record<string, string | undefined> = { durationMin: "30", ...initial, ...state?.fields };
 
   if (vets.length === 0) {
@@ -101,7 +115,7 @@ export function AppointmentForm({
   return (
     <form action={action} className="space-y-4">
       <FormMessage state={state} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className={compact ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
         <Field label="Pet" htmlFor="petId">
           <Select id="petId" name="petId" defaultValue={v.petId ?? ""} required>
             <option value="" disabled>Escolha o pet...</option>
@@ -117,7 +131,7 @@ export function AppointmentForm({
             ))}
           </Select>
         </Field>
-        <DateTimeField key={state?.fields?.startsAt} defaultValue={v.startsAt} hours={hours} today={today} />
+        <DateTimeField key={state?.fields?.startsAt} defaultValue={v.startsAt} hours={hours} today={today} compact={compact} />
         <Field label="Duração" htmlFor="durationMin">
           <Select id="durationMin" name="durationMin" defaultValue={v.durationMin}>
             {DURATIONS.map((d) => (
@@ -125,10 +139,10 @@ export function AppointmentForm({
             ))}
           </Select>
         </Field>
-        <Field label="Motivo" htmlFor="reason" className="sm:col-span-2">
+        <Field label="Motivo" htmlFor="reason" className={wide}>
           <Input id="reason" name="reason" defaultValue={v.reason} placeholder="Ex.: vacina, retorno, vômito há 2 dias" required />
         </Field>
-        <Field label="Observações" htmlFor="notes" className="sm:col-span-2">
+        <Field label="Observações" htmlFor="notes" className={wide}>
           <Textarea id="notes" name="notes" defaultValue={v.notes} />
         </Field>
       </div>

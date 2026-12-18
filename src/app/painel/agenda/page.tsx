@@ -8,7 +8,8 @@ import { addDays, dayRange, formatLongDay, isDateInput, toDateTimeInput, todayIn
 import { getSpecialDays, getWeekHours, hoursFor } from "@/lib/hours";
 import { requireClinicUser } from "@/lib/session";
 import { listVets } from "./data";
-import type { AgendaView } from "./href";
+import { agendaHref, type AgendaView } from "./href";
+import { AppointmentPanel } from "./panel";
 import { AgendaToolbar } from "./toolbar";
 import { DayView, MonthView, StatusLegend, WeekView, type AgendaItem } from "./views";
 
@@ -32,7 +33,8 @@ function shortDate(day: string) {
 
 export default async function AgendaPage({ searchParams }: PageProps<"/painel/agenda">) {
   const user = await requireClinicUser();
-  const { data, vet, marcada, visao } = await searchParams;
+  const { data, vet, marcada, visao, consulta } = await searchParams;
+  const openId = typeof consulta === "string" && consulta ? consulta : undefined;
   const view: AgendaView = visao === "dia" || visao === "semana" ? visao : "mes";
   const today = todayIn(user.timezone);
   const day = isDateInput(data) ? data : today;
@@ -110,6 +112,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/painel/ag
     };
   });
   const hours = new Map(days.map((d) => [d, hoursFor(d, week, specials)]));
+  const linkFor = (id: string) => agendaHref(view, day, vetId, id);
   const activeCount = items.filter((i) => i.status !== "CANCELADA").length;
   const period = view === "mes" ? "neste mês" : view === "semana" ? "nesta semana" : "neste dia";
   const countInView = view === "mes" ? items.filter((i) => i.day.slice(0, 7) === day.slice(0, 7) && i.status !== "CANCELADA").length : activeCount;
@@ -140,9 +143,11 @@ export default async function AgendaPage({ searchParams }: PageProps<"/painel/ag
       <AgendaToolbar view={view} day={day} today={today} prev={prev} next={next} title={title} vet={vetId} vets={vets} />
       <StatusLegend />
 
-      {view === "mes" && <MonthView days={days} month={Number(day.slice(5, 7)) - 1} today={today} items={items} hours={hours} vet={vetId} />}
-      {view === "semana" && <WeekView days={days} today={today} items={items} hours={hours} vet={vetId} />}
-      {view === "dia" && <DayView items={items} hours={hours.get(day)!} canTreat={canTreat} />}
+      {view === "mes" && <MonthView days={days} month={Number(day.slice(5, 7)) - 1} today={today} items={items} hours={hours} vet={vetId} linkFor={linkFor} />}
+      {view === "semana" && <WeekView days={days} today={today} items={items} hours={hours} vet={vetId} linkFor={linkFor} />}
+      {view === "dia" && <DayView items={items} hours={hours.get(day)!} canTreat={canTreat} linkFor={linkFor} selected={openId} />}
+
+      {openId && <AppointmentPanel id={openId} user={user} closeHref={agendaHref(view, day, vetId)} />}
     </div>
   );
 }

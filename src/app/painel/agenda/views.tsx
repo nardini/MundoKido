@@ -54,6 +54,21 @@ const closedBg = "bg-[repeating-linear-gradient(135deg,#f1f5f9_0_6px,#f8fafc_6px
 
 /* ----------------------------------------------------------------------------- Mês */
 
+function Chip({ item, href }: { item: AgendaItem; href: string }) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      title={`${item.time} · ${item.petName} · ${STATUS_LABELS[item.status]} · ${item.reason}`}
+      className={cn("flex items-center gap-1 truncate rounded border-l-2 px-1.5 py-0.5 text-[11px] font-medium transition", STATUS_COLORS[item.status].chip)}
+    >
+      <span className="tabular-nums opacity-75">{item.time}</span>
+      <SpeciesIcon species={item.species} className="size-3" />
+      <span className="truncate">{item.petName}</span>
+    </Link>
+  );
+}
+
 export function MonthView({
   days,
   month,
@@ -61,6 +76,7 @@ export function MonthView({
   items,
   hours,
   vet,
+  linkFor,
 }: {
   days: string[];
   month: number;
@@ -68,18 +84,19 @@ export function MonthView({
   items: AgendaItem[];
   hours: Map<string, DayHours>;
   vet?: string;
+  linkFor: (id: string) => string;
 }) {
   const byDay = groupBy(items, (i) => i.day);
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
-      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+    <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+      <div className="grid grid-cols-7 rounded-t-2xl border-b border-slate-200 bg-slate-50 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
         {WEEKDAYS_SHORT.map((w) => (
           <div key={w} className="py-2.5">{w}</div>
         ))}
       </div>
       <div className="grid grid-cols-7 [&>*:nth-child(7n)]:border-r-0">
-        {days.map((day) => {
+        {days.map((day, index) => {
           const list = byDay.get(day) ?? [];
           const active = list.filter((i) => i.status !== "CANCELADA");
           const h = hours.get(day)!;
@@ -93,6 +110,8 @@ export function MonthView({
                 !h.open && closedBg,
                 h.special && h.open && "bg-amber-50/70",
                 !inMonth && "opacity-45",
+                index === days.length - 7 && "rounded-bl-2xl",
+                index === days.length - 1 && "rounded-br-2xl",
               )}
             >
               <div className="flex items-center justify-between gap-1">
@@ -123,22 +142,30 @@ export function MonthView({
               <ul className="space-y-0.5">
                 {list.slice(0, 3).map((i) => (
                   <li key={i.id}>
-                    <Link
-                      href={`/painel/agenda/${i.id}`}
-                      title={`${i.time} · ${i.petName} · ${STATUS_LABELS[i.status]} · ${i.reason}`}
-                      className={cn("flex items-center gap-1 truncate rounded border-l-2 px-1.5 py-0.5 text-[11px] font-medium transition", STATUS_COLORS[i.status].chip)}
-                    >
-                      <span className="tabular-nums opacity-75">{i.time}</span>
-                      <SpeciesIcon species={i.species} className="size-3" />
-                      <span className="truncate">{i.petName}</span>
-                    </Link>
+                    <Chip item={i} href={linkFor(i.id)} />
                   </li>
                 ))}
               </ul>
               {list.length > 3 && (
-                <Link href={agendaHref("dia", day, vet)} className="px-1.5 text-[11px] font-medium text-slate-500 hover:text-teal-700">
-                  + {list.length - 3} mais
-                </Link>
+                // Ao passar o mouse mostra as consultas que não couberam; o clique abre o dia.
+                <div className="group/more relative">
+                  <Link
+                    href={agendaHref("dia", day, vet)}
+                    className="block rounded px-1.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-teal-700"
+                  >
+                    + {list.length - 3} mais
+                  </Link>
+                  <div className="invisible absolute top-full left-0 z-30 w-52 pt-1 opacity-0 transition-opacity duration-150 group-focus-within/more:visible group-focus-within/more:opacity-100 group-hover/more:visible group-hover/more:opacity-100">
+                    <ul className="space-y-0.5 rounded-xl bg-white p-2 shadow-lg ring-1 ring-slate-200">
+                      <li className="px-1 pb-1 text-[11px] font-semibold text-slate-500">{list.length} consultas</li>
+                      {list.slice(3).map((i) => (
+                        <li key={i.id}>
+                          <Chip item={i} href={linkFor(i.id)} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
               )}
             </div>
           );
@@ -184,12 +211,14 @@ export function WeekView({
   items,
   hours,
   vet,
+  linkFor,
 }: {
   days: string[];
   today: string;
   items: AgendaItem[];
   hours: Map<string, DayHours>;
   vet?: string;
+  linkFor: (id: string) => string;
 }) {
   const byDay = groupBy(items, (i) => i.day);
   const opens = days.map((d) => hours.get(d)!).filter((h) => h.open);
@@ -252,7 +281,8 @@ export function WeekView({
                 {layout(byDay.get(day) ?? []).map(({ item, lane, lanes }) => (
                   <Link
                     key={item.id}
-                    href={`/painel/agenda/${item.id}`}
+                    href={linkFor(item.id)}
+                    scroll={false}
                     title={`${item.time} · ${item.petName} · ${STATUS_LABELS[item.status]} · ${item.reason}`}
                     className={cn("absolute overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-[11px] leading-tight shadow-xs transition", STATUS_COLORS[item.status].chip)}
                     style={{
@@ -280,7 +310,19 @@ export function WeekView({
 
 /* ------------------------------------------------------------------------------ Dia */
 
-export function DayView({ items, hours, canTreat }: { items: AgendaItem[]; hours: DayHours; canTreat: boolean }) {
+export function DayView({
+  items,
+  hours,
+  canTreat,
+  linkFor,
+  selected,
+}: {
+  items: AgendaItem[];
+  hours: DayHours;
+  canTreat: boolean;
+  linkFor: (id: string) => string;
+  selected?: string;
+}) {
   return (
     <div className="space-y-4">
       <div
@@ -303,7 +345,11 @@ export function DayView({ items, hours, canTreat }: { items: AgendaItem[]; hours
           {items.map((a) => (
             <li
               key={a.id}
-              className={cn("flex flex-wrap items-center gap-4 rounded-xl border-l-4 px-5 py-4 shadow-xs ring-1 ring-slate-200/70 transition", STATUS_COLORS[a.status].card)}
+              className={cn(
+                "flex flex-wrap items-center gap-4 rounded-xl border-l-4 px-5 py-4 shadow-xs ring-1 ring-slate-200/70 transition",
+                STATUS_COLORS[a.status].card,
+                selected === a.id && "ring-2 ring-teal-500",
+              )}
             >
               <div className="w-16 shrink-0">
                 <p className="text-xl font-semibold tabular-nums text-slate-900">{a.time}</p>
@@ -312,11 +358,9 @@ export function DayView({ items, hours, canTreat }: { items: AgendaItem[]; hours
               <div className="grid size-11 shrink-0 place-items-center rounded-full bg-white shadow-xs ring-1 ring-slate-200">
                 <SpeciesIcon species={a.species} className="size-5 text-slate-700" />
               </div>
-              <div className="min-w-48 flex-1">
+              <Link href={linkFor(a.id)} scroll={false} className="group/card min-w-48 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link href={`/painel/agenda/${a.id}`} className="text-base font-semibold text-slate-900 hover:text-teal-700">
-                    {a.petName}
-                  </Link>
+                  <span className="text-base font-semibold text-slate-900 group-hover/card:text-teal-700">{a.petName}</span>
                   <Badge className="bg-white/80 text-slate-700 ring-slate-300">
                     <span className={cn("mr-1.5 size-2 rounded-full", STATUS_COLORS[a.status].dot)} aria-hidden />
                     {STATUS_LABELS[a.status]}
@@ -326,7 +370,7 @@ export function DayView({ items, hours, canTreat }: { items: AgendaItem[]; hours
                 <p className="text-xs text-slate-500">
                   {a.tutorName} · {a.tutorPhone} · {a.vetName}
                 </p>
-              </div>
+              </Link>
               <div className="flex flex-wrap items-center gap-1">
                 {canTreat && (a.status === "AGENDADA" || a.status === "CONFIRMADA") && !a.recordId && (
                   <Link href={`/painel/prontuario/novo?consulta=${a.id}`} className={buttonClasses("primary", "sm")}>
