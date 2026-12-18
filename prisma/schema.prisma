@@ -30,17 +30,18 @@ model Clinic {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users           User[]
-  tutors          Tutor[]
-  pets            Pet[]
-  appointments    Appointment[]
-  medicalRecords  MedicalRecord[]
-  medications     Medication[]
-  administrations MedicationAdministration[]
-  stockBatches    StockBatch[]
-  stockMovements  StockMovement[]
-  openingHours    OpeningHours[]
-  specialDays     SpecialDay[]
+  users              User[]
+  tutors             Tutor[]
+  pets               Pet[]
+  appointments       Appointment[]
+  medicalRecords     MedicalRecord[]
+  medications        Medication[]
+  administrations    MedicationAdministration[]
+  stockBatches       StockBatch[]
+  stockMovements     StockMovement[]
+  openingHours       OpeningHours[]
+  specialDays        SpecialDay[]
+  prescriptionPrints PrescriptionPrint[]
 
   @@map("clinic")
 }
@@ -85,10 +86,11 @@ model User {
   sessions Session[]
   accounts Account[]
 
-  appointmentsAsVet  Appointment[]   @relation("AppointmentVet")
-  appointmentsBooked Appointment[]   @relation("AppointmentCreatedBy")
+  appointmentsAsVet  Appointment[]       @relation("AppointmentVet")
+  appointmentsBooked Appointment[]       @relation("AppointmentCreatedBy")
   medicalRecords     MedicalRecord[]
   stockMovements     StockMovement[]
+  prescriptionPrints PrescriptionPrint[]
 
   @@index([clinicId])
   @@map("user")
@@ -260,7 +262,8 @@ model MedicalRecord {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
-  administrations MedicationAdministration[]
+  administrations    MedicationAdministration[]
+  prescriptionPrints PrescriptionPrint[]
 
   @@index([clinicId, date])
   @@index([petId, date])
@@ -427,4 +430,19 @@ model SpecialDay {
 
   @@unique([clinicId, date])
   @@map("special_day")
+}
+
+/// Cada vez que alguém imprime o receituário de um atendimento.
+model PrescriptionPrint {
+  id          String        @id @default(cuid())
+  clinicId    String
+  clinic      Clinic        @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  recordId    String
+  record      MedicalRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  printedById String
+  printedBy   User          @relation(fields: [printedById], references: [id])
+  printedAt   DateTime      @default(now())
+
+  @@index([recordId, printedAt])
+  @@map("prescription_print")
 }

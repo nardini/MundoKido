@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -110,4 +111,17 @@ export async function createRecord(
   });
 
   redirect(`/painel/prontuario/${record.id}?novo=1`);
+}
+
+/** Guarda no histórico que o receituário do atendimento foi impresso (quem e quando). */
+export async function registerPrescriptionPrint(recordId: string) {
+  const user = await requireClinicUser(["ADMIN_CLINICA", "VETERINARIO"]);
+  const record = await db.medicalRecord.findFirst({ where: { id: recordId, clinicId: user.clinicId }, select: { id: true } });
+  if (!record) return { ok: false as const };
+  const print = await db.prescriptionPrint.create({
+    data: { clinicId: user.clinicId, recordId: record.id, printedById: user.id },
+    select: { printedAt: true },
+  });
+  revalidatePath(`/painel/prontuario/${record.id}`);
+  return { ok: true as const, printedAt: print.printedAt.toISOString() };
 }
