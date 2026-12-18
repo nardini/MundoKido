@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { CalendarOff, Clock } from "lucide-react";
+import Link from "next/link";
+import { CalendarOff, Clock, ExternalLink, Globe } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
@@ -8,16 +9,17 @@ import { formatBirthDate, todayIn } from "@/lib/dates";
 import { WEEKDAY_LABELS, dateOnly, getWeekHours } from "@/lib/hours";
 import { requireClinicUser } from "@/lib/session";
 import { deleteSpecialDay } from "./actions";
-import { SpecialDayForm, WeekHoursForm } from "./forms";
+import { ContactForm, SpecialDayForm, WeekHoursForm } from "./forms";
 
 export const metadata: Metadata = { title: "Horário de funcionamento" };
 
 export default async function HoursPage() {
   const user = await requireClinicUser(["ADMIN_CLINICA"]);
   const today = todayIn(user.timezone);
-  const [week, specials] = await Promise.all([
+  const [week, specials, clinic] = await Promise.all([
     getWeekHours(user.clinicId),
     db.specialDay.findMany({ where: { clinicId: user.clinicId, date: { gte: dateOnly(today) } }, orderBy: { date: "asc" } }),
+    db.clinic.findUniqueOrThrow({ where: { id: user.clinicId }, select: { slug: true, phone: true, email: true, address: true } }),
   ]);
 
   return (
@@ -73,6 +75,18 @@ export default async function HoursPage() {
           </Card>
         </div>
       </div>
+      <Card>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 font-semibold"><Globe className="size-4 text-teal-600" aria-hidden /> Página pública da clínica</h2>
+            <p className="text-sm text-slate-500">Mostra o horário, os dias especiais e este contato para os tutores.</p>
+          </div>
+          <Link href={`/clinica/${clinic.slug}`} target="_blank" className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 hover:underline">
+            Ver página <ExternalLink className="size-3.5" aria-hidden />
+          </Link>
+        </div>
+        <ContactForm initial={{ phone: clinic.phone ?? "", email: clinic.email ?? "", address: clinic.address ?? "" }} />
+      </Card>
     </div>
   );
 }

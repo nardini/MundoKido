@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePicker, Field, FormMessage, Input, Select } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
-import { saveSpecialDay, saveWeekHours } from "./actions";
+import { saveClinicContact, saveSpecialDay, saveWeekHours } from "./actions";
 
 type WeekHours = { weekday: number; open: boolean; opensAt: string; closesAt: string };
 
@@ -104,6 +104,28 @@ export function SpecialDayForm({ today }: { today: string }) {
         </Field>
       </div>
       <Button type="submit" disabled={pending}>{pending ? "Salvando..." : "Salvar dia especial"}</Button>
+    </form>
+  );
+}
+
+export function ContactForm({ initial }: { initial: { phone: string; email: string; address: string } }) {
+  const [state, action, pending] = useActionState(saveClinicContact, null);
+  const v = { ...initial, ...state?.fields };
+  return (
+    <form action={action} className="space-y-4">
+      <FormMessage state={state} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Telefone" htmlFor="clinic-phone">
+          <Input id="clinic-phone" name="phone" type="tel" defaultValue={v.phone} />
+        </Field>
+        <Field label="E-mail" htmlFor="clinic-email">
+          <Input id="clinic-email" name="email" type="email" defaultValue={v.email} />
+        </Field>
+        <Field label="Endereço" htmlFor="clinic-address" className="sm:col-span-2">
+          <Input id="clinic-address" name="address" defaultValue={v.address} placeholder="Rua, número, bairro, cidade" />
+        </Field>
+      </div>
+      <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Salvando..." : "Salvar contato"}</Button>
     </form>
   );
 }
