@@ -1,34 +1,81 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { onlyDigits } from "@/lib/documents";
+import { formFields } from "@/lib/forms";
 import { CLINIC_ROLES } from "@/lib/roles";
 import { requireClinicUser } from "@/lib/session";
 import { createUserWithPassword, revokeUserSessions, setUserPassword } from "@/lib/users";
 
 import type { FormState } from "@/lib/form-state";
+import { MEMBER_FIELDS, memberSchema, type MemberData } from "./schema";
 
-const createSchema = z.object({
-  name: z.string().trim().min(2, "Informe o nome."),
-  email: z.email("Informe um e-mail válido."),
-  role: z.enum(CLINIC_ROLES, "Escolha um perfil."),
-  password: z.string().min(8, "A senha provisória precisa ter pelo menos 8 caracteres."),
-});
+const passwordField = z.string().min(8, "A senha provisória precisa ter pelo menos 8 caracteres.");
+
+/** Procura outra pessoa com o mesmo e-mail (em qualquer clínica), CPF ou CRMV (na clínica). */
+async function findDuplicateMember(clinicId: string, userId: string | null, data: MemberData) {
+  const others = await db.user.findMany({
+    where: {
+      id: userId ? { not: userId } : undefined,
+      OR: [
+        { email: data.email },
+        { clinicId, cpf: { not: null } },
+        ...(data.crmv ? [{ clinicId, crmv: { not: null } }] : []),
+      ],
+    },
+    select: { name: true, email: true, cpf: true, crmv: true, crmvUf: true, clinicId: true },
+  });
+  if (others.some((u) => u.email === data.email)) return "Já existe um usuário com este e-mail.";
+  const cpf = onlyDigits(data.cpf);
+  const byCpf = others.find((u) => u.clinicId === clinicId && u.cpf && onlyDigits(u.cpf) === cpf);
+  if (byCpf) return `Este CPF já está cadastrado para ${byCpf.name}.`;
+  const byCrmv = data.crmv && others.find((u) => u.clinicId === clinicId && u.crmv === data.crmv && u.crmvUf === data.crmvUf);
+  if (byCrmv) return `Este CRMV já está cadastrado para ${byCrmv.name}.`;
+  return null;
+}
 
 export async function createTeamMember(_prev: FormState, formData: FormData): Promise<FormState> {
   const admin = await requireClinicUser(["ADMIN_CLINICA"]);
-  const parsed = createSchema.safeParse(Object.fromEntries(formData));
-  const fields = { name: String(formData.get("name") ?? ""), email: String(formData.get("email") ?? ""), role: String(formData.get("role") ?? "") };
+  const fields = formFields(formData, MEMBER_FIELDS);
+  const parsed = memberSchema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+  const password = passwordField.safeParse(formData.get("password"));
+  if (!password.success) return { error: password.error.issues[0].message, fields };
 
+  const duplicate = await findDuplicateMember(admin.clinicId, null, parsed.data);
+  if (duplicate) return { error: duplicate, fields };
+
+  const { name, email, role, ...profile } = parsed.data;
   try {
-    await createUserWithPassword({ ...parsed.data, clinicId: admin.clinicId });
+    const user = await createUserWithPassword({ name, email, role, password: password.data, clinicId: admin.clinicId });
+    await db.user.update({ where: { id: user.id }, data: profile });
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Não foi possível criar o usuário.", fields };
   }
   revalidatePath("/painel/usuarios");
-  return { success: `${parsed.data.name} foi adicionado(a) à equipe.` };
+  redirect("/painel/usuarios?criado=1");
+}
+
+export async function updateTeamMember(userId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireClinicUser(["ADMIN_CLINICA"]);
+  const fields = formFields(formData, MEMBER_FIELDS);
+  const member = await db.user.findFirst({ where: { id: userId, clinicId: admin.clinicId }, select: { id: true, role: true } });
+  if (!member) return { error: "Pessoa não encontrada.", fields };
+  // O administrador não muda o próprio perfil (evita a clínica ficar sem admin).
+  if (member.id === admin.id) fields.role = member.role;
+
+  const parsed = memberSchema.safeParse(fields);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+  const duplicate = await findDuplicateMember(admin.clinicId, member.id, parsed.data);
+  if (duplicate) return { error: duplicate, fields };
+
+  await db.user.update({ where: { id: member.id }, data: parsed.data });
+  revalidatePath("/painel/usuarios");
+  revalidatePath(`/painel/usuarios/${member.id}`);
+  return { success: "Cadastro atualizado.", fields };
 }
 
 /** Busca um usuário da mesma clínica do administrador (nunca de outra clínica). */
@@ -57,6 +104,7 @@ export async function toggleActive(formData: FormData) {
   await db.user.update({ where: { id: member.id }, data: { active: !member.active } });
   if (member.active) await revokeUserSessions(member.id);
   revalidatePath("/painel/usuarios");
+  revalidatePath(`/painel/usuarios/${member.id}`);
 }
 
 const passwordSchema = z.object({

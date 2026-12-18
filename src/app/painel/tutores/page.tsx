@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SpeciesIcon } from "@/components/species-icon";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/page-header";
@@ -6,7 +7,6 @@ import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/form";
 import { db } from "@/lib/db";
-import { SPECIES_LABELS } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Tutores e pets" };
@@ -82,11 +82,12 @@ export default async function TutorsPage({ searchParams }: PageProps<"/painel/tu
                   <Link
                     key={pet.id}
                     href={`/painel/pets/${pet.id}`}
-                    className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset ${
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset ${
                       pet.active ? "bg-teal-50 text-teal-800 ring-teal-200 hover:bg-teal-100" : "bg-slate-50 text-slate-400 ring-slate-200"
                     }`}
                   >
-                    {pet.name} · {SPECIES_LABELS[pet.species]}
+                    <SpeciesIcon species={pet.species} className="size-3.5" />
+                    {pet.name}
                   </Link>
                 ))}
               </div>

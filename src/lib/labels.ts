@@ -25,10 +25,39 @@ export const STATUS_LABELS: Record<AppointmentStatus, string> = {
 
 export const STATUS_STYLES: Record<AppointmentStatus, string> = {
   AGENDADA: "bg-sky-50 text-sky-700 ring-sky-200",
-  CONFIRMADA: "bg-teal-50 text-teal-700 ring-teal-200",
+  CONFIRMADA: "bg-violet-50 text-violet-700 ring-violet-200",
   CONCLUIDA: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   CANCELADA: "bg-slate-100 text-slate-600 ring-slate-200",
-  FALTOU: "bg-amber-50 text-amber-800 ring-amber-200",
+  FALTOU: "bg-rose-50 text-rose-700 ring-rose-200",
+};
+
+/** Cores da agenda: o status aparece pela cor do cartão, não só por uma etiqueta. */
+export const STATUS_COLORS: Record<AppointmentStatus, { dot: string; card: string; chip: string }> = {
+  AGENDADA: {
+    dot: "bg-sky-500",
+    card: "border-sky-500 bg-sky-50 hover:bg-sky-100/70",
+    chip: "bg-sky-100 text-sky-900 hover:bg-sky-200 border-sky-500",
+  },
+  CONFIRMADA: {
+    dot: "bg-violet-500",
+    card: "border-violet-500 bg-violet-50 hover:bg-violet-100/70",
+    chip: "bg-violet-100 text-violet-900 hover:bg-violet-200 border-violet-500",
+  },
+  CONCLUIDA: {
+    dot: "bg-emerald-500",
+    card: "border-emerald-500 bg-emerald-50 hover:bg-emerald-100/70",
+    chip: "bg-emerald-100 text-emerald-900 hover:bg-emerald-200 border-emerald-500",
+  },
+  CANCELADA: {
+    dot: "bg-slate-400",
+    card: "border-slate-300 bg-slate-50 hover:bg-slate-100 opacity-75",
+    chip: "bg-slate-100 text-slate-500 line-through hover:bg-slate-200 border-slate-300",
+  },
+  FALTOU: {
+    dot: "bg-rose-500",
+    card: "border-rose-500 bg-rose-50 hover:bg-rose-100/70",
+    chip: "bg-rose-100 text-rose-900 hover:bg-rose-200 border-rose-500",
+  },
 };
 
 export const ROUTE_LABELS: Record<AdministrationRoute, string> = {

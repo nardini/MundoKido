@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Stethoscope } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { SpeciesIcon } from "@/components/species-icon";
 import { buttonClasses } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
-import { formatDateTime, toDateInput, toDateTimeInput } from "@/lib/dates";
+import { formatDateTime, toDateInput, toDateTimeInput, todayIn } from "@/lib/dates";
 import { SPECIES_LABELS, STATUS_LABELS, STATUS_STYLES } from "@/lib/labels";
+import { getFormHours } from "@/lib/hours";
 import { requireClinicUser } from "@/lib/session";
 import { Reveal } from "../../tutores/forms";
 import { AppointmentForm } from "../appointment-form";
@@ -30,7 +32,8 @@ export default async function AppointmentPage({ params }: PageProps<"/painel/age
   });
   if (!appointment) notFound();
 
-  const [pets, vets] = await Promise.all([listPetOptions(user.clinicId), listVets(user.clinicId)]);
+  const today = todayIn(user.timezone);
+  const [pets, vets, hours] = await Promise.all([listPetOptions(user.clinicId), listVets(user.clinicId), getFormHours(user.clinicId, today)]);
   const canTreat = user.role === "ADMIN_CLINICA" || user.role === "VETERINARIO";
   const open = appointment.status === "AGENDADA" || appointment.status === "CONFIRMADA";
   const day = toDateInput(appointment.startsAt, user.timezone);
@@ -40,7 +43,7 @@ export default async function AppointmentPage({ params }: PageProps<"/painel/age
       <PageHeader
         title={`Consulta de ${appointment.pet.name}`}
         description={formatDateTime(appointment.startsAt, user.timezone)}
-        back={{ href: `/painel/agenda?data=${day}`, label: "Agenda do dia" }}
+        back={{ href: `/painel/agenda?visao=dia&data=${day}`, label: "Agenda do dia" }}
         actions={
           canTreat && open && !appointment.medicalRecord ? (
             <Link href={`/painel/prontuario/novo?consulta=${appointment.id}`} className={buttonClasses("primary")}>
@@ -62,9 +65,9 @@ export default async function AppointmentPage({ params }: PageProps<"/painel/age
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-slate-500">Pet</dt>
-            <dd className="font-medium">
-              <Link href={`/painel/pets/${appointment.pet.id}`} className="text-teal-700 hover:underline">{appointment.pet.name}</Link>{" "}
-              ({SPECIES_LABELS[appointment.pet.species]})
+            <dd className="flex items-center gap-1.5 font-medium">
+              <SpeciesIcon species={appointment.pet.species} className="text-slate-500" />
+              <Link href={`/painel/pets/${appointment.pet.id}`} className="text-teal-700 hover:underline">{appointment.pet.name}</Link>
             </dd>
           </div>
           <div>
@@ -99,6 +102,8 @@ export default async function AppointmentPage({ params }: PageProps<"/painel/age
               appointmentId={appointment.id}
               pets={pets.map((p) => ({ id: p.id, label: `${p.name} (${SPECIES_LABELS[p.species]}) · ${p.tutor.name}` }))}
               vets={vets.map((v) => ({ id: v.id, label: v.name }))}
+              hours={hours}
+              today={today}
               initial={{
                 petId: appointment.petId,
                 vetId: appointment.vetId,

@@ -7,9 +7,8 @@ export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return <input className={cn(fieldBase, "h-10", className)} {...props} />;
 }
 
-export function Select({ className, ...props }: React.ComponentProps<"select">) {
-  return <select className={cn(fieldBase, "h-10", className)} {...props} />;
-}
+export { Select } from "./select";
+export { DatePicker } from "./date-picker";
 
 export function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return <textarea className={cn(fieldBase, "min-h-20", className)} rows={3} {...props} />;
