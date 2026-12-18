@@ -6,6 +6,8 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 
 ![Agenda do mês](docs/screenshots/agenda-mes.png)
 
+![Página pública da clínica](docs/screenshots/pagina-clinica.png)
+
 ## Status
 
 | Módulo | Situação |
@@ -19,7 +21,7 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 | Prontuário com medicamentos aplicados e catálogo de produtos com similares | ✅ Pronto |
 | Estoque com lotes, validade, baixa automática e alertas | ✅ Pronto |
 | Painel do administrador com indicadores dos últimos 30 dias | ✅ Pronto |
-| Site público, dados de demonstração e deploy | 🔜 |
+| Site público, página de cada clínica, demonstração com acesso rápido e deploy | ✅ Pronto |
 
 ## Tecnologias
 
@@ -56,8 +58,21 @@ Abra http://localhost:3000. Usuários da demonstração (senha `vetclin123`):
    - `DATABASE_URL`: a connection string do Supabase, com a senha do banco no lugar de `[YOUR-PASSWORD]`
    - `BETTER_AUTH_SECRET`: um texto aleatório longo
    - `SEED_DEMO`: `true` para criar a clínica de demonstração
-   - `SEED_PASSWORD`: a senha dos usuários de demonstração (não use a padrão num site público)
+   - `SEED_PASSWORD`: a senha dos usuários de demonstração (opcional; padrão `vetclin123`)
+   - `CRON_SECRET` (opcional): protege a rota diária que atualiza a demonstração
+   - `DEMO_LOGIN` (opcional): `false` esconde os botões de acesso rápido
 3. Clique em Deploy. O build aplica as migrações no banco e cria os dados de demonstração.
+
+## Demonstração
+
+- A página inicial e a tela de login têm botões **Entrar como admin, veterinário ou recepção**, que entram direto na clínica de demonstração sem digitar senha.
+- As contas da demonstração ficam protegidas: ninguém consegue trocar a senha, o e-mail, o perfil ou desativar essas contas pelo painel.
+- Uma rotina diária da Vercel (`/api/cron/demo`, configurada em `vercel.json`) conclui as consultas que já passaram e cria consultas novas para os próximos 14 dias, então a agenda nunca fica vazia.
+- Para usar o sistema com uma clínica real, defina `DEMO_LOGIN=false` ou suspenda a clínica de demonstração.
+
+## Página pública da clínica
+
+Cada clínica tem uma página em `/clinica/<identificador>` (por exemplo `/clinica/clinica-demo`) com horário de funcionamento, se está aberta hoje, datas especiais e contato. O admin da clínica edita telefone, e-mail e endereço em **Agenda > Horários**.
 
 ## Perfis
 
@@ -70,7 +85,7 @@ Abra http://localhost:3000. Usuários da demonstração (senha `vetclin123`):
 
 ```
 prisma/            esquema do banco, migrações e seed
-src/app/           páginas (site, /entrar, /painel)
+src/app/           páginas (site, /entrar, /painel, /clinica/[slug])
 src/lib/           banco, autenticação, sessão e perfis
 legado/            versão original de 2018 (HTML + PHP), só para referência
 ```

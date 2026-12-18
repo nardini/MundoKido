@@ -4,6 +4,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { hashPassword } from "better-auth/crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { refreshDemoClinic } from "../src/lib/demo-data";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
@@ -28,6 +29,9 @@ async function main() {
     update: {},
     create: { name: "Clínica Demo Vet Clin", slug: "clinica-demo", phone: "(11) 0000-0000", email: "contato@vetclin.dev" },
   });
+  if (!clinic.address) {
+    await db.clinic.update({ where: { id: clinic.id }, data: { address: "Rua dos Exemplos, 123, Vila Demonstração, São Paulo - SP" } });
+  }
 
   const password = await hashPassword(DEMO_PASSWORD);
 
@@ -52,6 +56,7 @@ async function main() {
   await seedStock(clinic.id);
   await seedHistory(clinic.id);
   await seedExtras(clinic.id);
+  await refreshDemoClinic(db);
 
   console.log(`Clínica demo pronta. Logins: ${accounts.map((p) => p.email).join(", ")} (senha: ${DEMO_PASSWORD})`);
 }

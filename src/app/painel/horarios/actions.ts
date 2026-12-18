@@ -13,6 +13,7 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido."
 function refresh() {
   revalidatePath("/painel/horarios");
   revalidatePath("/painel/agenda");
+  revalidatePath("/clinica/[slug]", "page");
 }
 
 export async function saveWeekHours(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -87,4 +88,22 @@ export async function deleteSpecialDay(formData: FormData) {
   const id = z.string().min(1).parse(formData.get("id"));
   await db.specialDay.deleteMany({ where: { id, clinicId: admin.clinicId } });
   refresh();
+}
+
+const contactSchema = z.object({
+  phone: z.string().trim().max(40).transform((v) => v || null),
+  email: z.union([z.literal(""), z.email("Informe um e-mail válido.")]).transform((v) => v || null),
+  address: z.string().trim().max(200).transform((v) => v || null),
+});
+
+/** Contato mostrado na página pública da clínica. */
+export async function saveClinicContact(_prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireClinicUser(["ADMIN_CLINICA"]);
+  const fields = formFields(formData, ["phone", "email", "address"]);
+  const parsed = contactSchema.safeParse(fields);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+  const clinic = await db.clinic.update({ where: { id: admin.clinicId }, data: parsed.data, select: { slug: true } });
+  revalidatePath("/painel/horarios");
+  revalidatePath(`/clinica/${clinic.slug}`);
+  return { success: "Contato salvo.", fields };
 }

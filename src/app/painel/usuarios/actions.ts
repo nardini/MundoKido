@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { isDemoAccount } from "@/lib/demo";
 import { onlyDigits } from "@/lib/documents";
 import { formFields } from "@/lib/forms";
 import { CLINIC_ROLES } from "@/lib/roles";
@@ -62,8 +63,13 @@ export async function createTeamMember(_prev: FormState, formData: FormData): Pr
 export async function updateTeamMember(userId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const admin = await requireClinicUser(["ADMIN_CLINICA"]);
   const fields = formFields(formData, MEMBER_FIELDS);
-  const member = await db.user.findFirst({ where: { id: userId, clinicId: admin.clinicId }, select: { id: true, role: true } });
+  const member = await db.user.findFirst({ where: { id: userId, clinicId: admin.clinicId }, select: { id: true, role: true, email: true } });
   if (!member) return { error: "Pessoa não encontrada.", fields };
+  if (isDemoAccount(member.email)) {
+    // Na demonstração, e-mail e perfil das contas de acesso rápido não mudam.
+    fields.email = member.email;
+    fields.role = member.role;
+  }
   // O administrador não muda o próprio perfil (evita a clínica ficar sem admin).
   if (member.id === admin.id) fields.role = member.role;
 
@@ -90,7 +96,7 @@ export async function changeRole(formData: FormData) {
   const { userId, role } = roleSchema.parse(Object.fromEntries(formData));
   if (userId === admin.id) return; // o administrador não rebaixa a si mesmo
   const member = await findMember(admin.clinicId, userId);
-  if (!member) return;
+  if (!member || isDemoAccount(member.email)) return;
   await db.user.update({ where: { id: member.id }, data: { role } });
   revalidatePath("/painel/usuarios");
 }
@@ -100,7 +106,7 @@ export async function toggleActive(formData: FormData) {
   const userId = z.string().min(1).parse(formData.get("userId"));
   if (userId === admin.id) return;
   const member = await findMember(admin.clinicId, userId);
-  if (!member) return;
+  if (!member || isDemoAccount(member.email)) return;
   await db.user.update({ where: { id: member.id }, data: { active: !member.active } });
   if (member.active) await revokeUserSessions(member.id);
   revalidatePath("/painel/usuarios");
@@ -118,6 +124,7 @@ export async function resetPassword(_prev: FormState, formData: FormData): Promi
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const member = await findMember(admin.clinicId, parsed.data.userId);
   if (!member) return { error: "Usuário não encontrado." };
+  if (isDemoAccount(member.email)) return { error: "As contas da demonstração não podem ter a senha trocada." };
 
   await setUserPassword(member.id, parsed.data.password);
   await revokeUserSessions(member.id);

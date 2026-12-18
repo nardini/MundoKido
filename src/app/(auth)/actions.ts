@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { DEMO_ACCOUNTS, demoPassword, isDemoEnabled } from "@/lib/demo";
 import type { FormState } from "@/lib/form-state";
 
 
@@ -29,6 +30,19 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
       if (error.status === "FORBIDDEN") return { error: error.message, fields };
       return { error: "E-mail ou senha incorretos.", fields };
     }
+    throw error;
+  }
+  redirect("/painel");
+}
+
+/** Entra direto com uma das contas da clínica de demonstração. */
+export async function demoSignIn(_prev: FormState, formData: FormData): Promise<FormState> {
+  const account = DEMO_ACCOUNTS.find((a) => a.key === formData.get("perfil"));
+  if (!account || !(await isDemoEnabled())) return { error: "A demonstração não está disponível." };
+  try {
+    await auth.api.signInEmail({ body: { email: account.email, password: demoPassword() } });
+  } catch (error) {
+    if (error instanceof APIError) return { error: "Não foi possível entrar na demonstração agora." };
     throw error;
   }
   redirect("/painel");
