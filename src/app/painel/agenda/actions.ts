@@ -67,7 +67,7 @@ export async function saveAppointment(appointmentId: string | null, _prev: FormS
 
   await db.appointment.create({ data: { ...values, clinicId: user.clinicId, createdById: user.id } });
   revalidatePath("/painel/agenda");
-  redirect(`/painel/agenda?data=${toDateInput(startsAt, user.timezone)}&marcada=1`);
+  redirect(`/painel/agenda?visao=dia&data=${toDateInput(startsAt, user.timezone)}&marcada=1`);
 }
 
 const statusSchema = z.object({ appointmentId: z.string().min(1), status: z.enum(STATUSES) });

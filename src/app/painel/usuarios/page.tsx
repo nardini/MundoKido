@@ -1,34 +1,39 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
 import { Badge, Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { ROLE_LABELS, isClinicRole } from "@/lib/roles";
 import { requireClinicUser } from "@/lib/session";
 import { toggleActive } from "./actions";
-import { NewMemberForm, ResetPasswordForm } from "./forms";
+import { ResetPasswordForm } from "./forms";
 import { RoleSelect } from "./role-select";
 
 export const metadata: Metadata = { title: "Equipe" };
 
-export default async function TeamPage() {
+export default async function TeamPage({ searchParams }: PageProps<"/painel/usuarios">) {
   const admin = await requireClinicUser(["ADMIN_CLINICA"]);
+  const { criado } = await searchParams;
   const members = await db.user.findMany({
     where: { clinicId: admin.clinicId },
     orderBy: [{ active: "desc" }, { name: "asc" }],
-    select: { id: true, name: true, email: true, role: true, active: true },
+    select: { id: true, name: true, email: true, role: true, active: true, phone: true, crmv: true, crmvUf: true, specialty: true, cpf: true },
   });
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Equipe</h1>
-        <p className="mt-1 text-slate-600">Gerencie quem acessa o sistema e o que cada pessoa pode fazer.</p>
-      </div>
-
-      <Card>
-        <h2 className="mb-4 font-semibold">Adicionar pessoa</h2>
-        <NewMemberForm />
-      </Card>
+      <PageHeader
+        title="Equipe"
+        description="Gerencie quem acessa o sistema, o que cada pessoa pode fazer e a ficha de cada uma."
+        actions={
+          <Link href="/painel/usuarios/novo" className={buttonClasses("primary")}>
+            <Plus className="size-4" aria-hidden /> Adicionar pessoa
+          </Link>
+        }
+      />
+      {criado && <p role="status" className="rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-800">Pessoa adicionada à equipe.</p>}
 
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
@@ -47,8 +52,16 @@ export default async function TeamPage() {
               return (
                 <tr key={member.id} className={member.active ? "" : "bg-slate-50 text-slate-500"}>
                   <td className="px-6 py-4">
-                    <p className="font-medium text-slate-900">{member.name}{isSelf && " (você)"}</p>
-                    <p className="text-xs text-slate-500">{member.email}</p>
+                    <Link href={`/painel/usuarios/${member.id}`} className="font-medium text-slate-900 hover:text-teal-700">
+                      {member.name}{isSelf && " (você)"}
+                    </Link>
+                    <p className="text-xs text-slate-500">{[member.email, member.phone].filter(Boolean).join(" · ")}</p>
+                    {(member.crmv || member.specialty) && (
+                      <p className="text-xs text-slate-500">
+                        {[member.crmv && `CRMV-${member.crmvUf ?? ""} ${member.crmv}`, member.specialty].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
+                    {!member.cpf && <p className="text-xs text-amber-700">Ficha incompleta</p>}
                   </td>
                   <td className="px-6 py-4">
                     {isSelf ? ROLE_LABELS[role] : <RoleSelect userId={member.id} role={role} />}
@@ -61,8 +74,10 @@ export default async function TeamPage() {
                     )}
                   </td>
                   <td className="px-6 py-4">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <Link href={`/painel/usuarios/${member.id}`} className={buttonClasses("secondary", "sm")}>Editar</Link>
                     {!isSelf && (
-                      <div className="flex flex-wrap items-center justify-end gap-2">
+                      <>
                         <ResetPasswordForm userId={member.id} />
                         <form action={toggleActive}>
                           <input type="hidden" name="userId" value={member.id} />
@@ -70,8 +85,9 @@ export default async function TeamPage() {
                             {member.active ? "Desativar" : "Reativar"}
                           </Button>
                         </form>
-                      </div>
+                      </>
                     )}
+                    </div>
                   </td>
                 </tr>
               );

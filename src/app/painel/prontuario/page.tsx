@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SpeciesIcon } from "@/components/species-icon";
 import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -6,7 +7,6 @@ import { Input } from "@/components/ui/form";
 import { buttonClasses } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/dates";
-import { SPECIES_LABELS } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Prontuário" };
@@ -53,8 +53,9 @@ export default async function RecordsPage({ searchParams }: PageProps<"/painel/p
           {records.map((r) => (
             <Link key={r.id} href={`/painel/prontuario/${r.id}`} className="block px-6 py-4 hover:bg-slate-50">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-medium text-slate-900">
-                  {r.pet.name} <span className="font-normal text-slate-500">({SPECIES_LABELS[r.pet.species]}) · {r.pet.tutor.name}</span>
+                <p className="flex items-center gap-1.5 font-medium text-slate-900">
+                  <SpeciesIcon species={r.pet.species} className="text-slate-500" />
+                  {r.pet.name} <span className="font-normal text-slate-500">· {r.pet.tutor.name}</span>
                 </p>
                 <p className="text-xs text-slate-500">{formatDateTime(r.date, user.timezone)} · {r.vet.name}</p>
               </div>

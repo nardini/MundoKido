@@ -22,22 +22,71 @@ const schema = z.object({
 
 const FIELDS = ["name", "category", "activeIngredient", "presentation", "unit", "minStock"];
 
-export async function createMedication(_prev: FormState, formData: FormData): Promise<FormState> {
+/** Cria (medicationId null) ou atualiza um produto, junto com a lista de similares. */
+export async function saveMedication(medicationId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireClinicUser([...TREAT]);
   const fields = formFields(formData, FIELDS);
   const parsed = schema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+  const data = parsed.data;
+
+  const sameName = await db.medication.findFirst({
+    where: {
+      clinicId: user.clinicId,
+      name: { equals: data.name, mode: "insensitive" },
+      id: medicationId ? { not: medicationId } : undefined,
+    },
+    select: { name: true, active: true },
+  });
+  if (sameName) {
+    return {
+      error: `Já existe um produto chamado ${sameName.name}${sameName.active ? "" : " (desativado; reative-o na lista)"}.`,
+      fields,
+    };
+  }
+
+  // Similares só fazem sentido para medicamentos; precisam ser da mesma clínica.
+  const requested = data.category === "MEDICAMENTO" ? [...new Set(formData.getAll("similarIds").map(String))] : [];
+  const similars = requested.length
+    ? await db.medication.findMany({
+        where: { clinicId: user.clinicId, id: { in: requested, not: medicationId ?? undefined }, category: "MEDICAMENTO" },
+        select: { id: true },
+      })
+    : [];
 
   try {
-    await db.medication.create({ data: { ...parsed.data, clinicId: user.clinicId } });
+    await db.$transaction(async (tx) => {
+      const medication = medicationId
+        ? await tx.medication.update({ where: { id: medicationId, clinicId: user.clinicId }, data })
+        : await tx.medication.create({ data: { ...data, clinicId: user.clinicId } });
+      // Guarda nos dois sentidos: se A é similar a B, B também é similar a A.
+      await tx.medicationSimilar.deleteMany({ where: { OR: [{ medicationId: medication.id }, { similarId: medication.id }] } });
+      if (similars.length) {
+        await tx.medicationSimilar.createMany({
+          data: similars.flatMap((s) => [
+            { medicationId: medication.id, similarId: s.id },
+            { medicationId: s.id, similarId: medication.id },
+          ]),
+          skipDuplicates: true,
+        });
+      }
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return { error: "Já existe um produto com esse nome.", fields };
     }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return { error: "Produto não encontrado.", fields };
+    }
     throw error;
   }
   revalidatePath("/painel/medicamentos");
-  return { success: `${parsed.data.name} foi adicionado ao catálogo.` };
+  revalidatePath("/painel/estoque");
+  if (medicationId) {
+    revalidatePath(`/painel/medicamentos/${medicationId}`);
+    return { success: "Produto atualizado.", fields };
+  }
+  return { success: `${data.name} foi adicionado ao catálogo.` };
 }
 
 export async function toggleMedicationActive(formData: FormData) {

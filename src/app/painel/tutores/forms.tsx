@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, FormMessage, Input, Select, Textarea } from "@/components/ui/form";
+import { DatePicker, Field, FormMessage, Input, Select, Textarea } from "@/components/ui/form";
 import type { FormState } from "@/lib/form-state";
 import { SEX_LABELS, SEXES, SPECIES, SPECIES_LABELS } from "@/lib/labels";
 import { savePet, saveTutor } from "./actions";
@@ -87,7 +87,7 @@ export function PetForm({
           <Input id="color" name="color" defaultValue={v.color} />
         </Field>
         <Field label="Nascimento" htmlFor="birthDate">
-          <Input id="birthDate" name="birthDate" type="date" defaultValue={v.birthDate} />
+          <DatePicker id="birthDate" name="birthDate" defaultValue={v.birthDate} max={new Date().toISOString().slice(0, 10)} />
         </Field>
         <Field label="Peso (kg)" htmlFor="weightKg">
           <Input id="weightKg" name="weightKg" inputMode="decimal" defaultValue={v.weightKg} placeholder="12,5" />
