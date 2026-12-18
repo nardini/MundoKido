@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { formatCpf, formatPhone, isValidCpf, onlyDigits } from "@/lib/documents";
 import type { FormState } from "@/lib/form-state";
 import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
 import { SEXES, SPECIES } from "@/lib/labels";
@@ -11,12 +12,50 @@ import { requireClinicUser } from "@/lib/session";
 
 const tutorSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome do tutor."),
-  phone: z.string().trim().min(8, "Informe um telefone válido."),
-  email: z.union([z.literal(""), z.email("Informe um e-mail válido.")]).transform((v) => v || null),
-  cpf: optionalText,
+  phone: z
+    .string()
+    .trim()
+    .refine((v) => onlyDigits(v).length >= 10, "Informe um telefone válido com DDD.")
+    .transform(formatPhone),
+  email: z
+    .union([z.literal(""), z.email("Informe um e-mail válido.")])
+    .transform((v) => (v ? v.toLowerCase() : null)),
+  cpf: optionalText
+    .refine((v) => !v || isValidCpf(v), "CPF inválido. Confira os números.")
+    .transform((v) => (v ? formatCpf(v) : null)),
   address: optionalText,
   notes: optionalText,
 });
+
+/** Procura outro tutor da clínica com o mesmo CPF, e-mail, ou nome e telefone. */
+async function findDuplicateTutor(
+  clinicId: string,
+  tutorId: string | null,
+  data: { name: string; phone: string; email: string | null; cpf: string | null },
+) {
+  const others = await db.tutor.findMany({
+    where: {
+      clinicId,
+      id: tutorId ? { not: tutorId } : undefined,
+      OR: [
+        ...(data.cpf ? [{ cpf: { not: null } }] : []),
+        ...(data.email ? [{ email: { equals: data.email, mode: "insensitive" as const } }] : []),
+        { name: { equals: data.name, mode: "insensitive" as const } },
+      ],
+    },
+    select: { name: true, cpf: true, email: true, phone: true },
+  });
+  const cpf = data.cpf && onlyDigits(data.cpf);
+  const byCpf = cpf && others.find((t) => t.cpf && onlyDigits(t.cpf) === cpf);
+  if (byCpf) return `Já existe um tutor com este CPF: ${byCpf.name}.`;
+  const byEmail = data.email && others.find((t) => t.email?.toLowerCase() === data.email);
+  if (byEmail) return `Já existe um tutor com este e-mail: ${byEmail.name}.`;
+  const byNamePhone = others.find(
+    (t) => t.name.toLowerCase() === data.name.toLowerCase() && onlyDigits(t.phone) === onlyDigits(data.phone),
+  );
+  if (byNamePhone) return `${byNamePhone.name} já está cadastrado(a) com este telefone.`;
+  return null;
+}
 
 const TUTOR_FIELDS = ["name", "phone", "email", "cpf", "address", "notes"];
 
@@ -26,6 +65,9 @@ export async function saveTutor(tutorId: string | null, _prev: FormState, formDa
   const fields = formFields(formData, TUTOR_FIELDS);
   const parsed = tutorSchema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+
+  const duplicate = await findDuplicateTutor(user.clinicId, tutorId, parsed.data);
+  if (duplicate) return { error: duplicate, fields };
 
   if (tutorId) {
     const { count } = await db.tutor.updateMany({ where: { id: tutorId, clinicId: user.clinicId }, data: parsed.data });
@@ -76,6 +118,17 @@ export async function savePet(
 
   const tutor = await db.tutor.findFirst({ where: { id: target.tutorId, clinicId: user.clinicId }, select: { id: true } });
   if (!tutor) return { error: "Tutor não encontrado." };
+
+  const samePet = await db.pet.findFirst({
+    where: {
+      tutorId: tutor.id,
+      clinicId: user.clinicId,
+      name: { equals: parsed.data.name, mode: "insensitive" },
+      id: target.petId ? { not: target.petId } : undefined,
+    },
+    select: { name: true },
+  });
+  if (samePet) return { error: `Este tutor já tem um pet chamado ${samePet.name}.`, fields };
 
   if (target.petId) {
     const { count } = await db.pet.updateMany({

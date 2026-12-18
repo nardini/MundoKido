@@ -62,12 +62,13 @@ export async function saveAppointment(appointmentId: string | null, _prev: FormS
     const { count } = await db.appointment.updateMany({ where: { id: appointmentId, clinicId: user.clinicId }, data: values });
     if (!count) return { error: "Consulta não encontrada.", fields };
     revalidatePath(`/painel/agenda/${appointmentId}`);
+    revalidatePath("/painel/agenda");
     return { success: "Consulta atualizada.", fields };
   }
 
   await db.appointment.create({ data: { ...values, clinicId: user.clinicId, createdById: user.id } });
   revalidatePath("/painel/agenda");
-  redirect(`/painel/agenda?data=${toDateInput(startsAt, user.timezone)}&marcada=1`);
+  redirect(`/painel/agenda?visao=dia&data=${toDateInput(startsAt, user.timezone)}&marcada=1`);
 }
 
 const statusSchema = z.object({ appointmentId: z.string().min(1), status: z.enum(STATUSES) });

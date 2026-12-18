@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, FormMessage, Input, Select } from "@/components/ui/form";
+import { DatePicker, Field, FormMessage, Input, Select } from "@/components/ui/form";
 import type { FormState } from "@/lib/form-state";
 import { registerAdjustment, registerEntry, registerExit, updateMinStock } from "./actions";
 
@@ -16,7 +16,7 @@ export function EntryForm({ products, medicationId }: { products: Product[]; med
   return (
     <form key={state?.success} action={action} className="space-y-4">
       <FormMessage state={state} />
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className={fixed ? "grid gap-4 sm:grid-cols-2" : "grid gap-4 sm:grid-cols-4"}>
         {fixed ? (
           <input type="hidden" name="medicationId" value={fixed.id} />
         ) : (
@@ -36,7 +36,7 @@ export function EntryForm({ products, medicationId }: { products: Product[]; med
           <Input id="entry-lot" name="lot" defaultValue={v.lot} />
         </Field>
         <Field label="Validade" htmlFor="entry-expires">
-          <Input id="entry-expires" name="expiresAt" type="date" defaultValue={v.expiresAt} />
+          <DatePicker id="entry-expires" name="expiresAt" defaultValue={v.expiresAt} />
         </Field>
         <Field label="Observação" htmlFor="entry-notes" className={fixed ? "" : "sm:col-span-3"}>
           <Input id="entry-notes" name="notes" defaultValue={v.notes} placeholder="Fornecedor, nota fiscal..." />

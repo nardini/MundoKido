@@ -4,16 +4,19 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 
 ![Página inicial](docs/screenshots/inicio.png)
 
+![Agenda do mês](docs/screenshots/agenda-mes.png)
+
 ## Status
 
 | Módulo | Situação |
 | --- | --- |
 | Login e perfis (admin do sistema, admin da clínica, veterinário, recepção) | ✅ Pronto |
 | Cadastro e suspensão de clínicas pelo admin do sistema | ✅ Pronto |
-| Gestão da equipe da clínica (adicionar, trocar perfil, desativar, trocar senha) | ✅ Pronto |
-| Tutores e pets (cadastro, busca, ficha do pet) | ✅ Pronto |
-| Agenda por veterinário (marcar, remarcar, confirmar, cancelar, conflito de horário) | ✅ Pronto |
-| Prontuário com medicamentos aplicados e catálogo de medicamentos | ✅ Pronto |
+| Equipe com ficha completa (CPF, CRMV, contato de emergência, endereço com busca por CEP) e edição pelo admin | ✅ Pronto |
+| Tutores e pets (cadastro, busca, ficha do pet, aviso de cadastro duplicado) | ✅ Pronto |
+| Agenda com visões mês, semana e dia, cores por status e conflito de horário | ✅ Pronto |
+| Horário de funcionamento e dias especiais (feriados, plantões) | ✅ Pronto |
+| Prontuário com medicamentos aplicados e catálogo de produtos com similares | ✅ Pronto |
 | Estoque com lotes, validade, baixa automática e alertas | ✅ Pronto |
 | Painel do administrador com indicadores dos últimos 30 dias | ✅ Pronto |
 | Site público, dados de demonstração e deploy | 🔜 |

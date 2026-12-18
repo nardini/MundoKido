@@ -51,6 +51,7 @@ async function main() {
   await seedClinicData(clinic.id);
   await seedStock(clinic.id);
   await seedHistory(clinic.id);
+  await seedExtras(clinic.id);
 
   console.log(`Clínica demo pronta. Logins: ${accounts.map((p) => p.email).join(", ")} (senha: ${DEMO_PASSWORD})`);
 }
@@ -177,6 +178,78 @@ async function seedStock(clinicId: string) {
     data: [{ clinicId, name: "Seringa 3 ml", category: "MATERIAL", unit: "unidade", minStock: 50 }],
     skipDuplicates: true,
   });
+}
+
+/** Ficha da equipe, horário de funcionamento, feriados e um medicamento similar (só preenche o que falta). */
+async function seedExtras(clinicId: string) {
+  const profiles: Record<string, object> = {
+    "admin@vetclin.dev": { cpf: "303.221.175-18", phone: "(11) 91234-0001", specialty: "Gestão da clínica", city: "São Paulo", state: "SP" },
+    "vet@vetclin.dev": {
+      cpf: "391.980.496-15",
+      phone: "(11) 91234-0002",
+      crmv: "12345",
+      crmvUf: "SP",
+      specialty: "Clínica geral de pequenos animais",
+      emergencyName: "Marina Exemplo",
+      emergencyRelation: "Irmã",
+      emergencyPhone: "(11) 98888-0002",
+      city: "São Paulo",
+      state: "SP",
+    },
+    "recepcao@vetclin.dev": { cpf: "086.469.232-31", phone: "(11) 91234-0003", specialty: "Recepcionista", city: "São Paulo", state: "SP" },
+  };
+  for (const [email, data] of Object.entries(profiles)) {
+    await db.user.updateMany({ where: { email, clinicId, cpf: null }, data });
+  }
+
+  if (!(await db.openingHours.count({ where: { clinicId } }))) {
+    await db.openingHours.createMany({
+      data: [
+        { clinicId, weekday: 0, open: false, opensAt: "08:00", closesAt: "12:00" },
+        ...[1, 2, 3, 4, 5].map((weekday) => ({ clinicId, weekday, open: true, opensAt: "08:00", closesAt: "18:00" })),
+        { clinicId, weekday: 6, open: true, opensAt: "08:00", closesAt: "13:00" },
+      ],
+    });
+  }
+
+  if (!(await db.specialDay.count({ where: { clinicId } }))) {
+    const year = new Date().getUTCFullYear();
+    const day = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d));
+    await db.specialDay.createMany({
+      data: [
+        { clinicId, date: day(year, 12, 24), open: true, opensAt: "08:00", closesAt: "12:00", note: "Véspera de Natal" },
+        { clinicId, date: day(year, 12, 25), open: false, note: "Natal" },
+        { clinicId, date: day(year, 12, 31), open: true, opensAt: "08:00", closesAt: "12:00", note: "Véspera de Ano-novo" },
+        { clinicId, date: day(year + 1, 1, 1), open: false, note: "Ano-novo" },
+      ],
+      skipDuplicates: true,
+    });
+  }
+
+  // Carprofeno como similar do Meloxicam (ambos anti-inflamatórios).
+  const meloxicam = await db.medication.findFirst({ where: { clinicId, name: "Meloxicam" } });
+  if (meloxicam && !(await db.medication.findFirst({ where: { clinicId, name: "Carprofeno" } }))) {
+    const admin = await db.user.findUniqueOrThrow({ where: { email: "admin@vetclin.dev" } });
+    const carprofeno = await db.medication.create({
+      data: { clinicId, name: "Carprofeno", activeIngredient: "Carprofeno", presentation: "Comprimido 75 mg", unit: "comprimido", minStock: 10 },
+    });
+    const expiresAt = new Date();
+    expiresAt.setUTCHours(0, 0, 0, 0);
+    expiresAt.setUTCDate(expiresAt.getUTCDate() + 200);
+    const batch = await db.stockBatch.create({
+      data: { clinicId, medicationId: carprofeno.id, lot: "CP-4410", expiresAt, initialQuantity: 28, quantity: 28 },
+    });
+    await db.stockMovement.create({
+      data: { clinicId, medicationId: carprofeno.id, batchId: batch.id, userId: admin.id, type: "ENTRADA", quantity: 28, notes: "Estoque inicial" },
+    });
+    await db.medicationSimilar.createMany({
+      data: [
+        { medicationId: meloxicam.id, similarId: carprofeno.id },
+        { medicationId: carprofeno.id, similarId: meloxicam.id },
+      ],
+      skipDuplicates: true,
+    });
+  }
 }
 
 /** Consultas dos últimos 30 dias, para o painel do administrador ter o que mostrar. */
