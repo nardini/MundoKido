@@ -4,6 +4,8 @@ import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { addDays, dayRange, toDateInput } from "@/lib/dates";
 import { formatDecimal } from "@/lib/labels";
+import { formatMoney } from "@/lib/finance-labels";
+import { overdueInstallments } from "@/lib/finance-queries";
 
 /** Indicadores da clínica para o admin: últimos 30 dias. */
 export async function AdminPanel({ clinicId, timezone, today }: { clinicId: string; timezone: string; today: string }) {
@@ -30,6 +32,22 @@ export async function AdminPanel({ clinicId, timezone, today }: { clinicId: stri
       take: 6,
     }),
   ]);
+
+  const [received, receivable, overdue] = await Promise.all([
+    db.payment.aggregate({ where: { clinicId, reversedAt: null, paidAt: { gte: start, lt: end } }, _sum: { amount: true } }),
+    db.charge.aggregate({ where: { clinicId, status: { in: ["ABERTA", "PARCIAL"] } }, _sum: { total: true, paid: true } }),
+    overdueInstallments(clinicId, timezone),
+  ]);
+  const money = [
+    { label: "Recebido em 30 dias", value: formatMoney(received._sum.amount), href: "/painel/financeiro?filtro=pagas", tone: "text-teal-700" },
+    { label: "A receber", value: formatMoney(Number(receivable._sum.total ?? 0) - Number(receivable._sum.paid ?? 0)), href: "/painel/financeiro", tone: "text-slate-900" },
+    {
+      label: "Fiado atrasado",
+      value: formatMoney(overdue.reduce((s, c) => s + c.lateAmount, 0)),
+      href: "/painel/financeiro?filtro=atrasadas",
+      tone: overdue.length ? "text-red-700" : "text-slate-900",
+    },
+  ];
 
   const [vets, products] = await Promise.all([
     db.user.findMany({ where: { id: { in: recordsByVet.map((r) => r.vetId) } }, select: { id: true, name: true } }),
@@ -61,6 +79,14 @@ export async function AdminPanel({ clinicId, timezone, today }: { clinicId: stri
       <div>
         <h2 className="text-lg font-semibold">Painel do administrador</h2>
         <p className="text-sm text-slate-500">Últimos 30 dias</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {money.map((m) => (
+          <Link key={m.label} href={m.href} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-300">
+            <p className="text-sm font-medium text-slate-600">{m.label}</p>
+            <p className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${m.tone}`}>{m.value}</p>
+          </Link>
+        ))}
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">

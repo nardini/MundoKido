@@ -9,6 +9,7 @@ import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
 import { ROUTES } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 import { consumeStock } from "@/lib/stock";
+import { createChargeForRecord } from "@/lib/finance";
 
 const administrationSchema = z.object({
   medicationId: z.string().min(1, "Escolha o medicamento."),
@@ -107,6 +108,8 @@ export async function createRecord(
     if (data.weightKg !== null) {
       await tx.pet.update({ where: { id: pet.id }, data: { weightKg: data.weightKg } });
     }
+    // Cobrança em aberto para a recepção receber (consulta + produtos com preço de venda).
+    await createChargeForRecord(tx, { clinicId: user.clinicId, recordId: created.id, userId: user.id });
     return created;
   });
 

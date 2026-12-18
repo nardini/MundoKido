@@ -21,6 +21,9 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 | Prontuário com medicamentos aplicados e catálogo de produtos com similares | ✅ Pronto |
 | Estoque com lotes, validade, baixa automática e alertas | ✅ Pronto |
 | Painel do administrador com indicadores dos últimos 30 dias | ✅ Pronto |
+| Receituário impresso, com histórico de quem imprimiu e quando | ✅ Pronto |
+| Financeiro: cobranças automáticas, recebimentos parciais, fiado com parcelas e recibos numerados | ✅ Pronto |
+| Tabela de serviços, dados fiscais da clínica e folha de pagamento (só admin) | ✅ Pronto |
 | Site público, página de cada clínica, demonstração com acesso rápido e deploy | ✅ Pronto |
 
 ## Tecnologias
@@ -79,7 +82,14 @@ Cada clínica tem uma página em `/clinica/<identificador>` (por exemplo `/clini
 - **Admin do sistema**: dono da plataforma. Cadastra clínicas novas (com o primeiro admin de cada uma) e pode suspender o acesso de uma clínica. Não há autocadastro.
 - **Admin da clínica**: gerencia a equipe da própria clínica.
 - **Veterinário**: agenda, tutores e pets, prontuário e catálogo de medicamentos.
-- **Recepção**: agenda e cadastro de tutores e pets (não vê o prontuário).
+- **Recepção**: agenda, cadastro de tutores e pets, cobranças e recebimentos (não vê o prontuário).
+
+## Financeiro
+
+- Ao concluir um atendimento, o sistema cria uma cobrança em aberto com o serviço padrão (a consulta) e os produtos aplicados pelo preço de venda.
+- A recepção registra recebimentos de qualquer valor até o saldo. Cartão parcelado quita a dívida do cliente (quem parcela é a operadora); no **fiado** a clínica combina parcelas mensais e cada pagamento abate a parcela mais antiga.
+- Cada recebimento gera um recibo numerado, com valor por extenso. Impressões de recibos e receituários ficam no histórico com usuário, data e hora.
+- Só o admin estorna recebimentos, cancela cobranças, registra a NFS-e emitida por fora e vê dados fiscais e folha de pagamento. A folha não calcula impostos: INSS e IRRF entram como desconto, com os valores do contador.
 
 ## Estrutura
 

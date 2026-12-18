@@ -5,8 +5,21 @@ import { useRouter } from "next/navigation";
 import { Printer } from "lucide-react";
 import { buttonClasses, Button } from "@/components/ui/button";
 
-/** Pergunta, logo depois de concluir o atendimento, se o usuário quer imprimir o receituário. */
-export function PrintPrompt({ recordId, count }: { recordId: string; count: number }) {
+/** Pergunta, logo depois de uma ação (concluir atendimento, receber), se o usuário quer imprimir o documento. */
+export function PrintPrompt({
+  title,
+  text,
+  printHref,
+  printLabel,
+  closeHref,
+}: {
+  title: string;
+  text: string;
+  printHref: string;
+  printLabel: string;
+  /** Endereço sem o parâmetro que abriu a pergunta. */
+  closeHref: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const router = useRouter();
 
@@ -16,7 +29,7 @@ export function PrintPrompt({ recordId, count }: { recordId: string; count: numb
 
   const close = () => {
     ref.current?.close();
-    router.replace(`/painel/prontuario/${recordId}`, { scroll: false });
+    router.replace(closeHref, { scroll: false });
   };
 
   return (
@@ -29,21 +42,12 @@ export function PrintPrompt({ recordId, count }: { recordId: string; count: numb
       <span className="flex size-11 items-center justify-center rounded-full bg-teal-50 text-teal-700">
         <Printer className="size-5" aria-hidden />
       </span>
-      <h2 id="print-prompt-title" className="mt-4 text-lg font-semibold">Imprimir o receituário?</h2>
-      <p className="mt-1 text-sm text-slate-600">
-        O atendimento foi concluído com {count} {count === 1 ? "medicamento" : "medicamentos"}. Você pode imprimir agora ou
-        depois, pelo botão Receituário nesta página.
-      </p>
+      <h2 id="print-prompt-title" className="mt-4 text-lg font-semibold">{title}</h2>
+      <p className="mt-1 text-sm text-slate-600">{text}</p>
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="ghost" onClick={close}>Agora não</Button>
-        <a
-          href={`/imprimir/receituario/${recordId}?imprimir=1`}
-          target="_blank"
-          rel="noopener"
-          onClick={close}
-          className={buttonClasses("primary")}
-        >
-          <Printer className="size-4" aria-hidden /> Imprimir receituário
+        <a href={printHref} target="_blank" rel="noopener" onClick={close} className={buttonClasses("primary")}>
+          <Printer className="size-4" aria-hidden /> {printLabel}
         </a>
       </div>
     </dialog>

@@ -6,7 +6,8 @@ import { formatAge, formatDate } from "@/lib/dates";
 import { formatCpf } from "@/lib/documents";
 import { ROUTE_LABELS, SEX_LABELS, SPECIES_LABELS, formatDecimal } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
-import { PrintBar } from "./print-bar";
+import { PrintBar } from "@/components/print-bar";
+import { registerPrescriptionPrint } from "@/app/painel/prontuario/actions";
 
 export const metadata: Metadata = { title: "Receituário" };
 
@@ -38,7 +39,7 @@ export default async function PrescriptionPage({ params, searchParams }: PagePro
 
   return (
     <div className="min-h-screen bg-slate-100 print:bg-white">
-      <PrintBar recordId={record.id} autoPrint={imprimir === "1"} backHref={`/painel/prontuario/${record.id}`} />
+      <PrintBar register={registerPrescriptionPrint.bind(null, record.id)} autoPrint={imprimir === "1"} backHref={`/painel/prontuario/${record.id}`} backLabel="Voltar ao atendimento" />
 
       <article className="mx-auto my-8 flex min-h-[297mm] max-w-[210mm] flex-col bg-white p-[16mm] text-[13px] leading-relaxed text-slate-900 shadow-sm ring-1 ring-slate-200 print:my-0 print:min-h-[264mm] print:p-0 print:shadow-none print:ring-0">
         <header className="flex items-start justify-between gap-6 border-b-2 border-teal-600 pb-4">

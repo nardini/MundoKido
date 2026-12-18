@@ -42,6 +42,11 @@ model Clinic {
   openingHours       OpeningHours[]
   specialDays        SpecialDay[]
   prescriptionPrints PrescriptionPrint[]
+  fiscal             ClinicFiscal?
+  services           ServiceItem[]
+  charges            Charge[]
+  payments           Payment[]
+  payrollEntries     PayrollEntry[]
 
   @@map("clinic")
 }
@@ -83,6 +88,15 @@ model User {
   state             String?
   notes             String?
 
+  // Dados para a folha de pagamento (só o admin vê)
+  employmentType EmploymentType?
+  baseSalary     Decimal?        @db.Decimal(10, 2)
+  payDay         Int?
+  bankName       String?
+  bankAgency     String?
+  bankAccount    String?
+  pixKey         String?
+
   sessions Session[]
   accounts Account[]
 
@@ -91,6 +105,11 @@ model User {
   medicalRecords     MedicalRecord[]
   stockMovements     StockMovement[]
   prescriptionPrints PrescriptionPrint[]
+  chargesCreated     Charge[]            @relation("ChargeCreatedBy")
+  paymentsReceived   Payment[]           @relation("PaymentReceivedBy")
+  paymentsReversed   Payment[]           @relation("PaymentReversedBy")
+  receiptPrints      ReceiptPrint[]
+  payrollEntries     PayrollEntry[]
 
   @@index([clinicId])
   @@map("user")
@@ -160,7 +179,8 @@ model Tutor {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  pets Pet[]
+  pets    Pet[]
+  charges Charge[]
 
   @@index([clinicId, name])
   @@map("tutor")
@@ -202,6 +222,7 @@ model Pet {
 
   appointments   Appointment[]
   medicalRecords MedicalRecord[]
+  charges        Charge[]
 
   @@index([clinicId, name])
   @@index([tutorId])
@@ -235,6 +256,7 @@ model Appointment {
   updatedAt   DateTime          @updatedAt
 
   medicalRecord MedicalRecord?
+  charge        Charge?
 
   @@index([clinicId, startsAt])
   @@index([vetId, startsAt])
@@ -264,6 +286,7 @@ model MedicalRecord {
 
   administrations    MedicationAdministration[]
   prescriptionPrints PrescriptionPrint[]
+  charge             Charge?
 
   @@index([clinicId, date])
   @@index([petId, date])
@@ -289,11 +312,13 @@ model Medication {
   presentation     String? // ex.: "Comprimido 50 mg", "Frasco 10 ml"
   unit             String // unidade da dose e do estoque: ml, comprimido, mg...
   minStock         Decimal         @default(0) @db.Decimal(12, 3) // alerta de estoque baixo
+  salePrice        Decimal?        @db.Decimal(10, 2) // preço de venda por unidade, usado na cobrança
   active           Boolean         @default(true)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
   administrations MedicationAdministration[]
+  chargeItems     ChargeItem[]
   batches         StockBatch[]
   movements       StockMovement[]
   similars        MedicationSimilar[]        @relation("SimilarFrom")
@@ -445,4 +470,238 @@ model PrescriptionPrint {
 
   @@index([recordId, printedAt])
   @@map("prescription_print")
+}
+
+// ---------------------------------------------------------------------------
+// Financeiro
+// ---------------------------------------------------------------------------
+
+enum TaxRegime {
+  MEI
+  SIMPLES_NACIONAL
+  LUCRO_PRESUMIDO
+  LUCRO_REAL
+}
+
+/// Dados fiscais da clínica, para o contador e para a futura emissão de NFS-e.
+model ClinicFiscal {
+  clinicId        String     @id
+  clinic          Clinic     @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  legalName       String?
+  tradeName       String?
+  cnpj            String?
+  municipalReg    String?
+  stateReg        String?
+  taxRegime       TaxRegime?
+  cnae            String?
+  serviceCode     String?
+  issRate         Decimal?   @db.Decimal(5, 2)
+  fiscalAddress   String?
+  fiscalEmail     String?
+  fiscalPhone     String?
+  techName        String?
+  techCrmv        String?
+  accountantName  String?
+  accountantEmail String?
+  accountantPhone String?
+  updatedAt       DateTime   @updatedAt
+
+  @@map("clinic_fiscal")
+}
+
+/// Tabela de serviços com preço (consulta, retorno, vacinação...).
+model ServiceItem {
+  id        String   @id @default(cuid())
+  clinicId  String
+  clinic    Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name      String
+  price     Decimal  @db.Decimal(10, 2)
+  isDefault Boolean  @default(false) // entra sozinho na cobrança ao concluir um atendimento
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chargeItems ChargeItem[]
+
+  @@unique([clinicId, name])
+  @@map("service_item")
+}
+
+enum ChargeStatus {
+  ABERTA
+  PARCIAL
+  PAGA
+  CANCELADA
+}
+
+/// O que um tutor deve à clínica: um atendimento ou uma venda avulsa.
+model Charge {
+  id            String         @id @default(cuid())
+  clinicId      String
+  clinic        Clinic         @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  number        Int // sequencial por clínica
+  tutorId       String
+  tutor         Tutor          @relation(fields: [tutorId], references: [id])
+  petId         String?
+  pet           Pet?           @relation(fields: [petId], references: [id], onDelete: SetNull)
+  appointmentId String?        @unique
+  appointment   Appointment?   @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  recordId      String?        @unique
+  record        MedicalRecord? @relation(fields: [recordId], references: [id], onDelete: SetNull)
+  description   String?
+  discount      Decimal        @default(0) @db.Decimal(10, 2)
+  total         Decimal        @default(0) @db.Decimal(10, 2) // itens menos desconto
+  paid          Decimal        @default(0) @db.Decimal(10, 2) // recebimentos não estornados
+  status        ChargeStatus   @default(ABERTA)
+  cancelReason  String?
+  invoiceNumber String? // NFS-e emitida por fora, informada à mão
+  invoiceDate   DateTime?      @db.Date
+  createdById   String?
+  createdBy     User?          @relation("ChargeCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  items        ChargeItem[]
+  installments ChargeInstallment[]
+  payments     Payment[]
+
+  @@unique([clinicId, number])
+  @@index([clinicId, status])
+  @@index([tutorId])
+  @@map("charge")
+}
+
+enum ChargeItemKind {
+  SERVICO
+  PRODUTO
+  OUTRO
+}
+
+model ChargeItem {
+  id           String         @id @default(cuid())
+  chargeId     String
+  charge       Charge         @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  kind         ChargeItemKind
+  serviceId    String?
+  service      ServiceItem?   @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  medicationId String?
+  medication   Medication?    @relation(fields: [medicationId], references: [id], onDelete: SetNull)
+  description  String
+  quantity     Decimal        @db.Decimal(10, 3)
+  unitPrice    Decimal        @db.Decimal(10, 2)
+  total        Decimal        @db.Decimal(10, 2)
+  createdAt    DateTime       @default(now())
+
+  @@index([chargeId])
+  @@map("charge_item")
+}
+
+/// Parcelas combinadas no fiado (crediário da clínica).
+model ChargeInstallment {
+  id       String   @id @default(cuid())
+  chargeId String
+  charge   Charge   @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  number   Int
+  dueDate  DateTime @db.Date
+  amount   Decimal  @db.Decimal(10, 2)
+
+  @@unique([chargeId, number])
+  @@map("charge_installment")
+}
+
+enum PaymentMethod {
+  DINHEIRO
+  PIX
+  CARTAO_DEBITO
+  CARTAO_CREDITO
+  CARTAO_CREDITO_PARCELADO
+  TRANSFERENCIA
+  OUTRO
+}
+
+/// Um recebimento (baixa) de uma cobrança. Cada um gera um recibo numerado.
+model Payment {
+  id               String        @id @default(cuid())
+  clinicId         String
+  clinic           Clinic        @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  chargeId         String
+  charge           Charge        @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  receiptNumber    Int // sequencial por clínica
+  amount           Decimal       @db.Decimal(10, 2)
+  method           PaymentMethod
+  cardInstallments Int? // parcelas no cartão (quem parcela é a operadora)
+  notes            String?
+  paidAt           DateTime      @default(now())
+  receivedById     String
+  receivedBy       User          @relation("PaymentReceivedBy", fields: [receivedById], references: [id])
+  reversedAt       DateTime?
+  reversedById     String?
+  reversedBy       User?         @relation("PaymentReversedBy", fields: [reversedById], references: [id])
+  reverseReason    String?
+
+  prints ReceiptPrint[]
+
+  @@unique([clinicId, receiptNumber])
+  @@index([clinicId, paidAt])
+  @@index([chargeId])
+  @@map("payment")
+}
+
+model ReceiptPrint {
+  id          String   @id @default(cuid())
+  paymentId   String
+  payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  printedById String
+  printedBy   User     @relation(fields: [printedById], references: [id])
+  printedAt   DateTime @default(now())
+
+  @@index([paymentId, printedAt])
+  @@map("receipt_print")
+}
+
+enum EmploymentType {
+  CLT
+  PJ
+  AUTONOMO
+  ESTAGIO
+}
+
+/// Lançamento da folha de uma pessoa em uma competência (mês).
+model PayrollEntry {
+  id         String         @id @default(cuid())
+  clinicId   String
+  clinic     Clinic         @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month      String // competência "2026-12"
+  baseSalary Decimal        @db.Decimal(10, 2)
+  net        Decimal        @db.Decimal(10, 2) // base + proventos - descontos
+  paidAt     DateTime?      @db.Date
+  paidMethod PaymentMethod?
+  notes      String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  items PayrollItem[]
+
+  @@unique([userId, month])
+  @@index([clinicId, month])
+  @@map("payroll_entry")
+}
+
+enum PayrollItemKind {
+  PROVENTO
+  DESCONTO
+}
+
+model PayrollItem {
+  id          String          @id @default(cuid())
+  entryId     String
+  entry       PayrollEntry    @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  kind        PayrollItemKind
+  description String
+  amount      Decimal         @db.Decimal(10, 2)
+
+  @@index([entryId])
+  @@map("payroll_item")
 }

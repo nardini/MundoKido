@@ -3,7 +3,7 @@ import { SpeciesIcon } from "@/components/species-icon";
 import Link from "next/link";
 import { History, Printer } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button";
-import { PrintPrompt } from "../print-prompt";
+import { PrintPrompt } from "@/components/print-prompt";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -49,7 +49,15 @@ export default async function RecordPage({ params, searchParams }: PageProps<"/p
           </a>
         }
       />
-      {novo && record.administrations.length > 0 && <PrintPrompt recordId={record.id} count={record.administrations.length} />}
+      {novo && record.administrations.length > 0 && (
+        <PrintPrompt
+          title="Imprimir o receituário?"
+          text={`O atendimento foi concluído com ${record.administrations.length} ${record.administrations.length === 1 ? "medicamento" : "medicamentos"}. Você pode imprimir agora ou depois, pelo botão Receituário nesta página.`}
+          printHref={`/imprimir/receituario/${record.id}?imprimir=1`}
+          printLabel="Imprimir receituário"
+          closeHref={`/painel/prontuario/${record.id}`}
+        />
+      )}
       {novo && <p role="status" className="rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-800">Atendimento salvo no prontuário.</p>}
 
       <Card className="space-y-5">
