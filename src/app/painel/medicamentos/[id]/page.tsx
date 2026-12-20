@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
+import { moneyInput } from "@/lib/finance-labels";
 import { requireClinicUser } from "@/lib/session";
 import { MedicationForm } from "../medication-form";
 
@@ -48,6 +49,7 @@ export default async function EditMedicationPage({ params }: PageProps<"/painel/
             activeIngredient: medication.activeIngredient ?? "",
             presentation: medication.presentation ?? "",
             unit: medication.unit,
+            salePrice: moneyInput(medication.salePrice),
             minStock: Number(medication.minStock) > 0 ? String(Number(medication.minStock)).replace(".", ",") : "",
           }}
           similarOptions={others.map((m) => ({
