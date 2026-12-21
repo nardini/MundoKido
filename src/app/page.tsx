@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme";
 import { buttonClasses } from "@/components/ui/button";
 import { DEMO_ACCOUNTS, isDemoEnabled } from "@/lib/demo";
 import { DemoAccess } from "./(auth)/demo-access";
@@ -54,6 +55,7 @@ export default async function Home() {
             <a href="#recursos" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:text-slate-900 sm:block">Recursos</a>
             <a href="#telas" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:text-slate-900 sm:block">Telas</a>
             {demo && <a href="#demo" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:text-slate-900 sm:block">Demonstração</a>}
+            <ThemeToggle />
             <Link href="/entrar" className={buttonClasses("primary", "md", "ml-2")}>Entrar</Link>
           </nav>
         </div>

@@ -8,6 +8,161 @@ body {
   @apply bg-slate-50 text-slate-900;
 }
 
+/*
+ * Modo escuro.
+ *
+ * Em vez de espalhar `dark:` por todas as telas, o tema escuro troca as variáveis de cor do Tailwind quando o
+ * <html> tem a classe `dark` (definida por ThemeScript / ThemeToggle). Assim toda classe existente
+ * (bg-white, text-slate-500, bg-teal-600...) já ganha a versão escura:
+ * - `white` vira a cor das superfícies (cartões, menus) e `slate` vira uma escala azul-marinho invertida;
+ * - o verde-azulado da marca (`teal`) vira azul;
+ * - as demais cores têm os tons claros (50 a 300) escurecidos e os tons de texto (600 a 900) clareados.
+ * Só vale na tela: impressão continua sempre clara.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@media screen {
+  html.dark {
+    color-scheme: dark;
+    --vc-surface: oklch(0.215 0.032 262);
+    --vc-brand: oklch(0.62 0.19 259);
+
+    --color-white: var(--vc-surface);
+
+    /* Neutros: fundo azul-marinho, texto claro. */
+    --color-slate-50: oklch(0.172 0.03 264);
+    --color-slate-100: oklch(0.255 0.034 262);
+    --color-slate-200: oklch(0.3 0.036 262);
+    --color-slate-300: oklch(0.38 0.036 262);
+    --color-slate-400: oklch(0.6 0.03 260);
+    --color-slate-500: oklch(0.7 0.026 258);
+    --color-slate-600: oklch(0.77 0.022 258);
+    --color-slate-700: oklch(0.84 0.016 258);
+    --color-slate-800: oklch(0.9 0.012 258);
+    --color-slate-900: oklch(0.95 0.008 258);
+    --color-slate-950: oklch(0.98 0.004 258);
+
+    /* Marca: verde-azulado vira azul. */
+    --color-teal-50: color-mix(in oklab, var(--vc-brand) 15%, var(--vc-surface));
+    --color-teal-100: color-mix(in oklab, var(--vc-brand) 24%, var(--vc-surface));
+    --color-teal-200: color-mix(in oklab, var(--vc-brand) 36%, var(--vc-surface));
+    --color-teal-300: color-mix(in oklab, var(--vc-brand) 52%, var(--vc-surface));
+    --color-teal-400: oklch(0.68 0.16 256);
+    --color-teal-500: oklch(0.65 0.18 257);
+    --color-teal-600: oklch(0.58 0.2 260);
+    --color-teal-700: oklch(0.8 0.11 252);
+    --color-teal-800: oklch(0.86 0.08 250);
+    --color-teal-900: oklch(0.92 0.045 250);
+
+    /* amber */
+    --color-amber-50: color-mix(in oklab, oklch(0.66 0.16 75) 12%, var(--vc-surface));
+    --color-amber-100: color-mix(in oklab, oklch(0.66 0.16 75) 20%, var(--vc-surface));
+    --color-amber-200: color-mix(in oklab, oklch(0.66 0.16 75) 32%, var(--vc-surface));
+    --color-amber-300: color-mix(in oklab, oklch(0.66 0.16 75) 48%, var(--vc-surface));
+    --color-amber-400: oklch(0.68 0.16 75);
+    --color-amber-500: oklch(0.66 0.16 75);
+    --color-amber-600: oklch(0.76 0.144 75);
+    --color-amber-700: oklch(0.81 0.120 75);
+    --color-amber-800: oklch(0.86 0.096 75);
+    --color-amber-900: oklch(0.91 0.072 75);
+    /* red */
+    --color-red-50: color-mix(in oklab, oklch(0.66 0.19 25) 12%, var(--vc-surface));
+    --color-red-100: color-mix(in oklab, oklch(0.66 0.19 25) 20%, var(--vc-surface));
+    --color-red-200: color-mix(in oklab, oklch(0.66 0.19 25) 32%, var(--vc-surface));
+    --color-red-300: color-mix(in oklab, oklch(0.66 0.19 25) 48%, var(--vc-surface));
+    --color-red-400: oklch(0.68 0.19 25);
+    --color-red-500: oklch(0.66 0.19 25);
+    --color-red-600: oklch(0.76 0.171 25);
+    --color-red-700: oklch(0.81 0.143 25);
+    --color-red-800: oklch(0.86 0.114 25);
+    --color-red-900: oklch(0.91 0.086 25);
+    /* sky */
+    --color-sky-50: color-mix(in oklab, oklch(0.66 0.13 235) 12%, var(--vc-surface));
+    --color-sky-100: color-mix(in oklab, oklch(0.66 0.13 235) 20%, var(--vc-surface));
+    --color-sky-200: color-mix(in oklab, oklch(0.66 0.13 235) 32%, var(--vc-surface));
+    --color-sky-300: color-mix(in oklab, oklch(0.66 0.13 235) 48%, var(--vc-surface));
+    --color-sky-400: oklch(0.68 0.13 235);
+    --color-sky-500: oklch(0.66 0.13 235);
+    --color-sky-600: oklch(0.76 0.117 235);
+    --color-sky-700: oklch(0.81 0.098 235);
+    --color-sky-800: oklch(0.86 0.078 235);
+    --color-sky-900: oklch(0.91 0.059 235);
+    /* violet */
+    --color-violet-50: color-mix(in oklab, oklch(0.66 0.18 293) 12%, var(--vc-surface));
+    --color-violet-100: color-mix(in oklab, oklch(0.66 0.18 293) 20%, var(--vc-surface));
+    --color-violet-200: color-mix(in oklab, oklch(0.66 0.18 293) 32%, var(--vc-surface));
+    --color-violet-300: color-mix(in oklab, oklch(0.66 0.18 293) 48%, var(--vc-surface));
+    --color-violet-400: oklch(0.68 0.18 293);
+    --color-violet-500: oklch(0.66 0.18 293);
+    --color-violet-600: oklch(0.76 0.162 293);
+    --color-violet-700: oklch(0.81 0.135 293);
+    --color-violet-800: oklch(0.86 0.108 293);
+    --color-violet-900: oklch(0.91 0.081 293);
+    /* rose */
+    --color-rose-50: color-mix(in oklab, oklch(0.66 0.18 12) 12%, var(--vc-surface));
+    --color-rose-100: color-mix(in oklab, oklch(0.66 0.18 12) 20%, var(--vc-surface));
+    --color-rose-200: color-mix(in oklab, oklch(0.66 0.18 12) 32%, var(--vc-surface));
+    --color-rose-300: color-mix(in oklab, oklch(0.66 0.18 12) 48%, var(--vc-surface));
+    --color-rose-400: oklch(0.68 0.18 12);
+    --color-rose-500: oklch(0.66 0.18 12);
+    --color-rose-600: oklch(0.76 0.162 12);
+    --color-rose-700: oklch(0.81 0.135 12);
+    --color-rose-800: oklch(0.86 0.108 12);
+    --color-rose-900: oklch(0.91 0.081 12);
+    /* emerald */
+    --color-emerald-50: color-mix(in oklab, oklch(0.66 0.14 160) 12%, var(--vc-surface));
+    --color-emerald-100: color-mix(in oklab, oklch(0.66 0.14 160) 20%, var(--vc-surface));
+    --color-emerald-200: color-mix(in oklab, oklch(0.66 0.14 160) 32%, var(--vc-surface));
+    --color-emerald-300: color-mix(in oklab, oklch(0.66 0.14 160) 48%, var(--vc-surface));
+    --color-emerald-400: oklch(0.68 0.14 160);
+    --color-emerald-500: oklch(0.66 0.14 160);
+    --color-emerald-600: oklch(0.76 0.126 160);
+    --color-emerald-700: oklch(0.81 0.105 160);
+    --color-emerald-800: oklch(0.86 0.084 160);
+    --color-emerald-900: oklch(0.91 0.063 160);
+
+  }
+
+  /* Ajustes onde a mesma classe é usada como fundo forte e como texto. */
+  html.dark .text-white,
+  html.dark .hover\:text-white:hover {
+    color: #fff;
+  }
+  html.dark .bg-white\/15 {
+    background-color: rgb(255 255 255 / 0.15);
+  }
+  html.dark .text-teal-600 {
+    --color-teal-600: oklch(0.75 0.14 254);
+  }
+  html.dark .text-teal-100 {
+    --color-teal-100: oklch(0.88 0.06 250);
+  }
+  html.dark .hover\:bg-teal-700:hover {
+    background-color: oklch(0.53 0.2 262);
+  }
+  html.dark .to-teal-800 {
+    --tw-gradient-to: oklch(0.38 0.15 265);
+  }
+  html.dark .shadow-teal-900\/10 {
+    --color-teal-900: oklch(0 0 0 / 0.6);
+  }
+  html.dark .bg-emerald-300 {
+    --color-emerald-300: oklch(0.82 0.15 160);
+  }
+  html.dark .bg-rose-300 {
+    --color-rose-300: oklch(0.8 0.12 12);
+  }
+  html.dark .bg-slate-900 {
+    background-color: oklch(0.34 0.04 262);
+  }
+  html.dark .bg-slate-900\/15 {
+    background-color: oklch(0.1 0.02 264 / 0.5);
+  }
+  html.dark .backdrop\:bg-slate-900\/40::backdrop {
+    background-color: oklch(0.1 0.02 264 / 0.7);
+  }
+}
+
 @theme {
   --animate-pop: pop 140ms ease-out;
   --animate-fade-in: fade-in 220ms ease-out;

@@ -39,7 +39,7 @@ export function StatusLegend() {
         </li>
       ))}
       <li className="flex items-center gap-1.5">
-        <span className="size-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,#e2e8f0_0_2px,transparent_2px_5px)] ring-1 ring-slate-300" aria-hidden />
+        <span className="size-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,var(--color-slate-200)_0_2px,transparent_2px_5px)] ring-1 ring-slate-300" aria-hidden />
         Clínica fechada
       </li>
       <li className="flex items-center gap-1.5">
@@ -50,7 +50,7 @@ export function StatusLegend() {
   );
 }
 
-const closedBg = "bg-[repeating-linear-gradient(135deg,#f1f5f9_0_6px,#f8fafc_6px_12px)]";
+const closedBg = "bg-[repeating-linear-gradient(135deg,var(--color-slate-100)_0_6px,var(--color-slate-50)_6px_12px)]";
 
 /* ----------------------------------------------------------------------------- Mês */
 
