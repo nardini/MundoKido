@@ -24,6 +24,7 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 | Receituário impresso, com histórico de quem imprimiu e quando | ✅ Pronto |
 | Financeiro: cobranças automáticas, recebimentos parciais, fiado com parcelas e recibos numerados | ✅ Pronto |
 | Tabela de serviços, dados fiscais da clínica e folha de pagamento (só admin) | ✅ Pronto |
+| Contas a pagar (com contas mensais) e fluxo de caixa do mês (só admin) | ✅ Pronto |
 | Site público, página de cada clínica, demonstração com acesso rápido e deploy | ✅ Pronto |
 
 ## Tecnologias
@@ -89,7 +90,8 @@ Cada clínica tem uma página em `/clinica/<identificador>` (por exemplo `/clini
 - Ao concluir um atendimento, o sistema cria uma cobrança em aberto com o serviço padrão (a consulta) e os produtos aplicados pelo preço de venda.
 - A recepção registra recebimentos de qualquer valor até o saldo. Cartão parcelado quita a dívida do cliente (quem parcela é a operadora); no **fiado** a clínica combina parcelas mensais e cada pagamento abate a parcela mais antiga.
 - Cada recebimento gera um recibo numerado, com valor por extenso. Impressões de recibos e receituários ficam no histórico com usuário, data e hora.
-- Só o admin estorna recebimentos, cancela cobranças, registra a NFS-e emitida por fora e vê dados fiscais e folha de pagamento. A folha não calcula impostos: INSS e IRRF entram como desconto, com os valores do contador.
+- Contas a pagar: aluguel, fornecedores e contas de consumo com vencimento; contas mensais são lançadas de uma vez para os próximos meses. O fluxo de caixa junta recebimentos, contas pagas e folha paga de cada mês, com o saldo e o previsto.
+- Só o admin estorna recebimentos, cancela cobranças, registra a NFS-e emitida por fora e vê dados fiscais, folha de pagamento, contas a pagar e fluxo de caixa. A folha não calcula impostos: INSS e IRRF entram como desconto, com os valores do contador.
 
 ## Estrutura
 

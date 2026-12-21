@@ -6,18 +6,13 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { formatBirthDate, todayIn } from "@/lib/dates";
-import { EMPLOYMENT_LABELS, formatMoney, formatMonth } from "@/lib/finance-labels";
+import { EMPLOYMENT_LABELS, formatMoney, formatMonth, shiftMonth } from "@/lib/finance-labels";
 import { ROLE_LABELS } from "@/lib/roles";
 import { requireClinicUser } from "@/lib/session";
 import { openPayrollMonth } from "./actions";
 
 export const metadata: Metadata = { title: "Folha de pagamento" };
 
-function shiftMonth(month: string, delta: number) {
-  const [y, m] = month.split("-").map(Number);
-  const date = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return date.toISOString().slice(0, 7);
-}
 
 export default async function PayrollPage({ searchParams }: PageProps<"/painel/financeiro/folha">) {
   const user = await requireClinicUser(["ADMIN_CLINICA"]);
