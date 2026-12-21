@@ -39,6 +39,8 @@ async function main() {
   const accounts = [
     { name: "Sofia Sistema", email: "sistema@vetclin.dev", role: "ADMIN_SISTEMA" as const, clinicId: null },
     ...people.map((person) => ({ ...person, clinicId: clinic.id })),
+    // Conta do portal do tutor: não pertence a nenhuma clínica, fica ligada à ficha da Mariana.
+    { name: "Mariana Souza", email: "tutor@vetclin.dev", role: "TUTOR" as const, clinicId: null },
   ];
 
   for (const person of accounts) {
@@ -54,6 +56,7 @@ async function main() {
   }
 
   await seedClinicData(clinic.id);
+  await linkDemoTutor(clinic.id);
   await seedStock(clinic.id);
   await seedHistory(clinic.id);
   await seedExtras(clinic.id);
@@ -148,6 +151,15 @@ async function seedClinicData(clinicId: string) {
       { clinicId, petId: pets[0].id, vetId: vet.id, createdById: reception.id, startsAt: at("14:00", 1), reason: "Retorno" },
     ],
   });
+}
+
+/** Liga a conta tutor@vetclin.dev à ficha da Mariana, para a demonstração do portal do tutor. */
+async function linkDemoTutor(clinicId: string) {
+  const account = await db.user.findUniqueOrThrow({ where: { email: "tutor@vetclin.dev" } });
+  const tutor = await db.tutor.findFirst({ where: { clinicId, email: "mariana@exemplo.com" } });
+  if (!tutor) return;
+  await db.tutor.updateMany({ where: { clinicId, portalUserId: account.id, id: { not: tutor.id } }, data: { portalUserId: null } });
+  await db.tutor.update({ where: { id: tutor.id }, data: { portalUserId: account.id } });
 }
 
 /** Estoque de exemplo (só se a clínica demo ainda não tiver nenhum lote). */

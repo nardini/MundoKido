@@ -19,6 +19,7 @@ export type AgendaItem = {
   durationMin: number;
   status: AppointmentStatus;
   reason: string;
+  online: boolean; // marcada pelo tutor no portal
   petName: string;
   species: Species;
   tutorName: string;
@@ -365,6 +366,7 @@ export function DayView({
                     <span className={cn("mr-1.5 size-2 rounded-full", STATUS_COLORS[a.status].dot)} aria-hidden />
                     {STATUS_LABELS[a.status]}
                   </Badge>
+                  {a.online && <Badge className="bg-teal-50 text-teal-700 ring-teal-200">Online</Badge>}
                 </div>
                 <p className="text-sm text-slate-700">{a.reason}</p>
                 <p className="text-xs text-slate-500">

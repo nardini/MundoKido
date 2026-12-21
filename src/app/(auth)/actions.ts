@@ -23,8 +23,10 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   const fields = keep(formData, ["email"]);
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
 
+  let role: unknown;
   try {
-    await auth.api.signInEmail({ body: parsed.data });
+    const result = await auth.api.signInEmail({ body: parsed.data });
+    role = result.user.role;
   } catch (error) {
     if (error instanceof APIError) {
       if (error.status === "FORBIDDEN") return { error: error.message, fields };
@@ -32,7 +34,7 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     }
     throw error;
   }
-  redirect("/painel");
+  redirect(role === "TUTOR" ? "/portal" : "/painel");
 }
 
 /** Entra direto com uma das contas da clínica de demonstração. */
@@ -45,7 +47,7 @@ export async function demoSignIn(_prev: FormState, formData: FormData): Promise<
     if (error instanceof APIError) return { error: "Não foi possível entrar na demonstração agora." };
     throw error;
   }
-  redirect("/painel");
+  redirect(account.key === "tutor" ? "/portal" : "/painel");
 }
 
 export async function signOut() {

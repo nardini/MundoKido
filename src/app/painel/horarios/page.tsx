@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarOff, Clock, ExternalLink, Globe } from "lucide-react";
+import { CalendarCheck, CalendarOff, Clock, ExternalLink, Globe } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
@@ -9,7 +9,7 @@ import { formatBirthDate, todayIn } from "@/lib/dates";
 import { WEEKDAY_LABELS, dateOnly, getWeekHours } from "@/lib/hours";
 import { requireClinicUser } from "@/lib/session";
 import { deleteSpecialDay } from "./actions";
-import { ContactForm, SpecialDayForm, WeekHoursForm } from "./forms";
+import { BookingSettingsForm, ContactForm, SpecialDayForm, WeekHoursForm } from "./forms";
 
 export const metadata: Metadata = { title: "Horário de funcionamento" };
 
@@ -19,7 +19,7 @@ export default async function HoursPage() {
   const [week, specials, clinic] = await Promise.all([
     getWeekHours(user.clinicId),
     db.specialDay.findMany({ where: { clinicId: user.clinicId, date: { gte: dateOnly(today) } }, orderBy: { date: "asc" } }),
-    db.clinic.findUniqueOrThrow({ where: { id: user.clinicId }, select: { slug: true, phone: true, email: true, address: true } }),
+    db.clinic.findUniqueOrThrow({ where: { id: user.clinicId }, select: { slug: true, phone: true, email: true, address: true, onlineBooking: true, bookingLeadHours: true } }),
   ]);
 
   return (
@@ -86,6 +86,14 @@ export default async function HoursPage() {
           </Link>
         </div>
         <ContactForm initial={{ phone: clinic.phone ?? "", email: clinic.email ?? "", address: clinic.address ?? "" }} />
+      </Card>
+      <Card>
+        <h2 className="mb-1 flex items-center gap-2 font-semibold"><CalendarCheck className="size-4 text-teal-600" aria-hidden /> Agendamento online</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          No portal do tutor, os horários livres seguem o horário de funcionamento e a agenda dos veterinários. Consultas marcadas
+          pelo portal duram 30 minutos e aparecem na agenda com a etiqueta &quot;Online&quot;. Para convidar um tutor, abra a ficha dele.
+        </p>
+        <BookingSettingsForm initial={{ onlineBooking: clinic.onlineBooking, bookingLeadHours: clinic.bookingLeadHours }} />
       </Card>
     </div>
   );

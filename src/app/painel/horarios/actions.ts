@@ -107,3 +107,20 @@ export async function saveClinicContact(_prev: FormState, formData: FormData): P
   revalidatePath(`/clinica/${clinic.slug}`);
   return { success: "Contato salvo.", fields };
 }
+
+const bookingSchema = z.object({
+  onlineBooking: z.string().optional().transform((v) => v === "on"),
+  bookingLeadHours: z.coerce.number().int("Use horas inteiras.").min(0, "Antecedência inválida.").max(168, "Use no máximo 168 horas (7 dias)."),
+});
+
+/** Agendamento online pelo portal do tutor: liga/desliga e antecedência mínima. */
+export async function saveBookingSettings(_prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireClinicUser(["ADMIN_CLINICA"]);
+  const fields = formFields(formData, ["bookingLeadHours"]);
+  const parsed = bookingSchema.safeParse({ ...fields, onlineBooking: formData.get("onlineBooking") ?? undefined });
+  if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+  await db.clinic.update({ where: { id: admin.clinicId }, data: parsed.data });
+  revalidatePath("/painel/horarios");
+  revalidatePath("/portal", "layout");
+  return { success: "Agendamento online salvo.", fields };
+}
