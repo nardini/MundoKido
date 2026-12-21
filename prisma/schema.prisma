@@ -47,6 +47,7 @@ model Clinic {
   charges            Charge[]
   payments           Payment[]
   payrollEntries     PayrollEntry[]
+  vaccinations       Vaccination[]
 
   @@map("clinic")
 }
@@ -110,6 +111,8 @@ model User {
   paymentsReversed   Payment[]           @relation("PaymentReversedBy")
   receiptPrints      ReceiptPrint[]
   payrollEntries     PayrollEntry[]
+  vaccinationsGiven  Vaccination[]       @relation("VaccinationVet")
+  vaccinationsAdded  Vaccination[]       @relation("VaccinationCreatedBy")
 
   @@index([clinicId])
   @@map("user")
@@ -223,6 +226,7 @@ model Pet {
   appointments   Appointment[]
   medicalRecords MedicalRecord[]
   charges        Charge[]
+  vaccinations   Vaccination[]
 
   @@index([clinicId, name])
   @@index([tutorId])
@@ -313,6 +317,7 @@ model Medication {
   unit             String // unidade da dose e do estoque: ml, comprimido, mg...
   minStock         Decimal         @default(0) @db.Decimal(12, 3) // alerta de estoque baixo
   salePrice        Decimal?        @db.Decimal(10, 2) // preço de venda por unidade, usado na cobrança
+  boosterDays      Int? // só vacinas: dias até o reforço, para sugerir a próxima dose
   active           Boolean         @default(true)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
@@ -323,6 +328,7 @@ model Medication {
   movements       StockMovement[]
   similars        MedicationSimilar[]        @relation("SimilarFrom")
   similarOf       MedicationSimilar[]        @relation("SimilarTo")
+  vaccinations    Vaccination[]
 
   @@unique([clinicId, name])
   @@map("medication")
@@ -355,6 +361,7 @@ model MedicationAdministration {
   createdAt    DateTime            @default(now())
 
   stockMovements StockMovement[]
+  vaccination    Vaccination?
 
   @@index([recordId])
   @@index([clinicId, medicationId])
@@ -704,4 +711,40 @@ model PayrollItem {
 
   @@index([entryId])
   @@map("payroll_item")
+}
+
+// ---------------------------------------------------------------------------
+// Carteira de vacinação
+// ---------------------------------------------------------------------------
+
+/// Uma dose de vacina na carteira do pet. Vem sozinha de um atendimento (vacina aplicada
+/// com baixa de estoque) ou é registrada à mão (doses antigas, aplicadas em outra clínica).
+model Vaccination {
+  id               String                    @id @default(cuid())
+  clinicId         String
+  clinic           Clinic                    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  petId            String
+  pet              Pet                       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  medicationId     String? // produto do catálogo (vazio para vacina de fora do catálogo)
+  medication       Medication?               @relation(fields: [medicationId], references: [id], onDelete: SetNull)
+  name             String // nome da vacina como aparece na carteira
+  appliedAt        DateTime                  @db.Date
+  nextDoseAt       DateTime?                 @db.Date // reforço; vazio = sem reforço previsto
+  lot              String?
+  manufacturer     String?
+  external         Boolean                   @default(false) // aplicada em outra clínica
+  externalPlace    String?
+  vetId            String?
+  vet              User?                     @relation("VaccinationVet", fields: [vetId], references: [id], onDelete: SetNull)
+  administrationId String?                   @unique
+  administration   MedicationAdministration? @relation(fields: [administrationId], references: [id], onDelete: Cascade)
+  notes            String?
+  createdById      String?
+  createdBy        User?                     @relation("VaccinationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  @@index([petId, appliedAt])
+  @@index([clinicId, nextDoseAt])
+  @@map("vaccination")
 }

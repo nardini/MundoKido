@@ -15,6 +15,7 @@ import {
   PawPrint,
   Pill,
   Stethoscope,
+  Syringe,
   UserCog,
   Wallet,
   Receipt,
@@ -48,7 +49,10 @@ const items: Item[] = [
     label: "Agenda",
     icon: CalendarDays,
     roles: CLINIC,
-    children: [{ href: "/painel/horarios", label: "Horários", icon: Clock, roles: ["ADMIN_CLINICA"] }],
+    children: [
+      { href: "/painel/vacinas", label: "Reforços de vacina", icon: Syringe },
+      { href: "/painel/horarios", label: "Horários", icon: Clock, roles: ["ADMIN_CLINICA"] },
+    ],
   },
   {
     label: "Cadastros",

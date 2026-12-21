@@ -10,6 +10,8 @@ import { ROUTES } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 import { consumeStock } from "@/lib/stock";
 import { createChargeForRecord } from "@/lib/finance";
+import { todayIn } from "@/lib/dates";
+import { addVaccinationFromAdministration } from "@/lib/vaccines";
 
 const administrationSchema = z.object({
   medicationId: z.string().min(1, "Escolha o medicamento."),
@@ -75,8 +77,12 @@ export async function createRecord(
   }
 
   const medicationIds = [...new Set(medications.map((m) => m.medicationId))];
-  const found = await db.medication.count({ where: { id: { in: medicationIds }, clinicId: user.clinicId } });
-  if (found !== medicationIds.length) return { error: "Algum medicamento não foi encontrado no catálogo.", fields };
+  const catalog = await db.medication.findMany({
+    where: { id: { in: medicationIds }, clinicId: user.clinicId },
+    select: { id: true, name: true, category: true, boosterDays: true },
+  });
+  const byId = new Map(catalog.map((m) => [m.id, m]));
+  if (catalog.length !== medicationIds.length) return { error: "Algum medicamento não foi encontrado no catálogo.", fields };
 
   const record = await db.$transaction(async (tx) => {
     const created = await tx.medicalRecord.create({
@@ -101,6 +107,18 @@ export async function createRecord(
         userId: user.id,
         administrationId: administration.id,
       });
+      // Vacina aplicada também entra na carteira de vacinação do pet, com o reforço sugerido.
+      const product = byId.get(m.medicationId)!;
+      if (product.category === "VACINA") {
+        await addVaccinationFromAdministration(tx, {
+          clinicId: user.clinicId,
+          petId: pet.id,
+          vetId: user.id,
+          administrationId: administration.id,
+          medication: product,
+          appliedOn: todayIn(user.timezone),
+        });
+      }
     }
     if (context.appointmentId) {
       await tx.appointment.update({ where: { id: context.appointmentId }, data: { status: "CONCLUIDA" } });

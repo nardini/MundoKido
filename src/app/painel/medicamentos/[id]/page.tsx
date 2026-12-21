@@ -50,6 +50,7 @@ export default async function EditMedicationPage({ params }: PageProps<"/painel/
             presentation: medication.presentation ?? "",
             unit: medication.unit,
             salePrice: moneyInput(medication.salePrice),
+            boosterDays: medication.boosterDays ? String(medication.boosterDays) : "",
             minStock: Number(medication.minStock) > 0 ? String(Number(medication.minStock)).replace(".", ",") : "",
           }}
           similarOptions={others.map((m) => ({
