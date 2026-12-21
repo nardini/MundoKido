@@ -64,7 +64,9 @@ Abra http://localhost:3000. Usuários da demonstração (senha `vetclin123`):
    - `SEED_PASSWORD`: a senha dos usuários de demonstração (opcional; padrão `vetclin123`)
    - `CRON_SECRET` (opcional): protege a rota diária que atualiza a demonstração
    - `DEMO_LOGIN` (opcional): `false` esconde os botões de acesso rápido
-3. Clique em Deploy. O build aplica as migrações no banco e cria os dados de demonstração.
+3. Clique em Deploy. O build de produção aplica as migrações no banco e cria os dados de demonstração.
+
+Os previews de pull request só compilam o app: não aplicam migrações nem rodam o seed (veja `scripts/vercel-build.mjs`). Assim, nada muda no banco real antes do merge. Se um PR trouxer tabelas novas, as telas novas podem dar erro no preview até o merge; os testes do GitHub Actions continuam conferindo tudo com um banco próprio.
 
 ## Demonstração
 
