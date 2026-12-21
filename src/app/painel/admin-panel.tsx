@@ -76,9 +76,12 @@ export async function AdminPanel({ clinicId, timezone, today }: { clinicId: stri
 
   return (
     <section className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">Painel do administrador</h2>
-        <p className="text-sm text-slate-500">Últimos 30 dias</p>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold">Painel do administrador</h2>
+          <p className="text-sm text-slate-500">Últimos 30 dias</p>
+        </div>
+        <Link href="/painel/relatorios" className="text-sm font-medium text-teal-700 hover:underline">Ver relatórios completos</Link>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         {money.map((m) => (

@@ -6,32 +6,39 @@
 export function DailyBars({
   data,
   label,
+  formatValue = String,
+  formatTick = formatValue,
 }: {
   data: { day: string; label: string; value: number }[];
   label: string;
+  /** Texto do valor na dica e na tabela (ex.: dinheiro). */
+  formatValue?: (value: number) => string;
+  /** Texto curto dos valores no eixo. */
+  formatTick?: (value: number) => string;
 }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   const width = 600;
   const height = 160;
   const gap = 2;
   const barWidth = width / data.length - gap;
-  const ticks = [0, Math.ceil(max / 2), max];
+  const ticks = [...new Set([0, Math.ceil(max / 2), max])];
+  const left = 28 + Math.max(0, ...ticks.map((t) => formatTick(t).length - 4)) * 5;
 
   return (
     <figure className="space-y-2">
-      <svg viewBox={`0 -8 ${width + 28} ${height + 28}`} className="w-full" role="img" aria-label={label}>
+      <svg viewBox={`0 -8 ${width + left} ${height + 28}`} className="w-full" role="img" aria-label={label}>
         {ticks.map((t) => {
           const y = height - (t / max) * height;
           return (
             <g key={t}>
-              <line x1={28} x2={width + 28} y1={y} y2={y} className="stroke-slate-200" strokeWidth={1} />
-              <text x={22} y={y + 4} textAnchor="end" className="fill-slate-400 text-[10px]">{t}</text>
+              <line x1={left} x2={width + left} y1={y} y2={y} className="stroke-slate-200" strokeWidth={1} />
+              <text x={left - 6} y={y + 4} textAnchor="end" className="fill-slate-400 text-[10px]">{formatTick(t)}</text>
             </g>
           );
         })}
         {data.map((d, i) => {
           const h = (d.value / max) * height;
-          const x = 28 + i * (barWidth + gap);
+          const x = left + i * (barWidth + gap);
           return (
             <g key={d.day} className="group">
               <rect x={x} y={0} width={barWidth + gap} height={height} className="fill-transparent" />
@@ -41,8 +48,8 @@ export function DailyBars({
                   className="fill-teal-600 transition-colors group-hover:fill-teal-800"
                 />
               )}
-              <title>{`${d.label}: ${d.value}`}</title>
-              {(i === 0 || i === data.length - 1 || (i % 7 === 0 && data.length - 1 - i > 3)) && (
+              <title>{`${d.label}: ${formatValue(d.value)}`}</title>
+              {(data.length <= 14 || i === 0 || i === data.length - 1 || (i % 7 === 0 && data.length - 1 - i > 3)) && (
                 <text x={x + barWidth / 2} y={height + 14} textAnchor="middle" className="fill-slate-500 text-[10px]">
                   {d.label}
                 </text>
@@ -58,7 +65,7 @@ export function DailyBars({
             {data.map((d) => (
               <tr key={d.day}>
                 <td className="py-0.5">{d.label}</td>
-                <td className="py-0.5 text-right tabular-nums">{d.value}</td>
+                <td className="py-0.5 text-right tabular-nums">{formatValue(d.value)}</td>
               </tr>
             ))}
           </tbody>
