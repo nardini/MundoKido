@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
@@ -62,7 +63,7 @@ export async function createRecord(
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
   const { medications, ...data } = parsed.data;
 
-  const pet = await db.pet.findFirst({ where: { id: context.petId, clinicId: user.clinicId }, select: { id: true } });
+  const pet = await db.pet.findFirst({ where: { id: context.petId, clinicId: user.clinicId }, select: { id: true, name: true } });
   if (!pet) return { error: "Pet não encontrado.", fields };
 
   if (context.appointmentId) {
@@ -113,18 +114,30 @@ export async function createRecord(
     return created;
   });
 
+  await audit(user, {
+    action: "CRIAR",
+    entity: "prontuario",
+    entityId: record.id,
+    summary:
+      `Registrou atendimento de ${pet.name}` +
+      (medications.length ? ` com ${medications.length} ${medications.length === 1 ? "medicamento aplicado" : "medicamentos aplicados"}` : ""),
+  });
   redirect(`/painel/prontuario/${record.id}?novo=1`);
 }
 
 /** Guarda no histórico que o receituário do atendimento foi impresso (quem e quando). */
 export async function registerPrescriptionPrint(recordId: string) {
   const user = await requireClinicUser(["ADMIN_CLINICA", "VETERINARIO"]);
-  const record = await db.medicalRecord.findFirst({ where: { id: recordId, clinicId: user.clinicId }, select: { id: true } });
+  const record = await db.medicalRecord.findFirst({
+    where: { id: recordId, clinicId: user.clinicId },
+    select: { id: true, pet: { select: { name: true } } },
+  });
   if (!record) return { ok: false as const };
   const print = await db.prescriptionPrint.create({
     data: { clinicId: user.clinicId, recordId: record.id, printedById: user.id },
     select: { printedAt: true },
   });
+  await audit(user, { action: "IMPRIMIR", entity: "prontuario", entityId: record.id, summary: `Imprimiu o receituário de ${record.pet.name}` });
   revalidatePath(`/painel/prontuario/${record.id}`);
   return { ok: true as const, printedAt: print.printedAt.toISOString() };
 }

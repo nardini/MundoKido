@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { isDateInput } from "@/lib/dates";
-import { EMPLOYMENT_TYPES, METHODS, round2 } from "@/lib/finance-labels";
+import { EMPLOYMENT_TYPES, formatMoney, formatMonth, METHODS, round2 } from "@/lib/finance-labels";
 import type { FormState } from "@/lib/form-state";
 import { formFields, optionalMoney, optionalText, requiredMoney } from "@/lib/forms";
 import { requireClinicUser } from "@/lib/session";
@@ -27,7 +28,7 @@ export async function openPayrollMonth(formData: FormData) {
     where: { clinicId: user.clinicId, active: true },
     select: { id: true, baseSalary: true },
   });
-  await db.payrollEntry.createMany({
+  const { count } = await db.payrollEntry.createMany({
     data: staff.map((s) => ({
       clinicId: user.clinicId,
       userId: s.id,
@@ -37,12 +38,18 @@ export async function openPayrollMonth(formData: FormData) {
     })),
     skipDuplicates: true,
   });
+  if (count) {
+    await audit(user, { action: "CRIAR", entity: "folha", summary: `Abriu a folha de ${formatMonth(month)} (${count} ${count === 1 ? "pessoa" : "pessoas"})` });
+  }
   revalidatePath("/painel/financeiro/folha");
   redirect(`/painel/financeiro/folha?mes=${month}`);
 }
 
 async function findEntry(clinicId: string, entryId: string) {
-  return db.payrollEntry.findFirst({ where: { id: entryId, clinicId }, select: { id: true, month: true, paidAt: true } });
+  return db.payrollEntry.findFirst({
+    where: { id: entryId, clinicId },
+    select: { id: true, month: true, paidAt: true, paidMethod: true, baseSalary: true, notes: true, user: { select: { name: true } } },
+  });
 }
 
 const itemSchema = z.object({
@@ -61,6 +68,12 @@ export async function addPayrollItem(entryId: string, _prev: FormState, formData
   if (entry.paidAt) return { error: "Este pagamento já foi feito. Desmarque como pago para alterar.", fields };
   await db.payrollItem.create({ data: { ...parsed.data, entryId } });
   await recalcEntry(entryId);
+  await audit(user, {
+    action: "EDITAR",
+    entity: "folha",
+    entityId: entryId,
+    summary: `Lançou ${parsed.data.kind === "PROVENTO" ? "provento" : "desconto"} na folha de ${entry.user.name} (${formatMonth(entry.month)}): ${parsed.data.description}, ${formatMoney(parsed.data.amount)}`,
+  });
   revalidatePath(`/painel/financeiro/folha/${entryId}`);
   return { success: "Lançamento adicionado." };
 }
@@ -68,10 +81,19 @@ export async function addPayrollItem(entryId: string, _prev: FormState, formData
 export async function removePayrollItem(formData: FormData) {
   const user = await requireClinicUser(["ADMIN_CLINICA"]);
   const itemId = String(formData.get("itemId") ?? "");
-  const item = await db.payrollItem.findFirst({ where: { id: itemId, entry: { clinicId: user.clinicId, paidAt: null } }, select: { entryId: true } });
+  const item = await db.payrollItem.findFirst({
+    where: { id: itemId, entry: { clinicId: user.clinicId, paidAt: null } },
+    select: { entryId: true, description: true, amount: true, entry: { select: { month: true, user: { select: { name: true } } } } },
+  });
   if (!item) return;
   await db.payrollItem.delete({ where: { id: itemId } });
   await recalcEntry(item.entryId);
+  await audit(user, {
+    action: "EDITAR",
+    entity: "folha",
+    entityId: item.entryId,
+    summary: `Removeu da folha de ${item.entry.user.name} (${formatMonth(item.entry.month)}): ${item.description}, ${formatMoney(item.amount)}`,
+  });
   revalidatePath(`/painel/financeiro/folha/${item.entryId}`);
 }
 
@@ -83,8 +105,16 @@ export async function setEntryBase(entryId: string, _prev: FormState, formData: 
   const entry = await findEntry(user.clinicId, entryId);
   if (!entry) return { error: "Lançamento não encontrado.", fields };
   if (entry.paidAt) return { error: "Este pagamento já foi feito. Desmarque como pago para alterar.", fields };
-  await db.payrollEntry.update({ where: { id: entryId }, data: { baseSalary: base.data ?? 0, notes: fields.notes.trim() || null } });
+  const values = { baseSalary: base.data ?? 0, notes: fields.notes.trim() || null };
+  await db.payrollEntry.update({ where: { id: entryId }, data: values });
   await recalcEntry(entryId);
+  await audit(user, {
+    action: "EDITAR",
+    entity: "folha",
+    entityId: entryId,
+    summary: `Editou a folha de ${entry.user.name} (${formatMonth(entry.month)})`,
+    changes: diffChanges(entry, values),
+  });
   revalidatePath(`/painel/financeiro/folha/${entryId}`);
   return { success: "Salvo.", fields };
 }
@@ -105,6 +135,12 @@ export async function markEntryPaid(entryId: string, _prev: FormState, formData:
     where: { id: entryId },
     data: { paidAt: new Date(`${parsed.data.paidAt}T00:00:00Z`), paidMethod: parsed.data.paidMethod },
   });
+  await audit(user, {
+    action: "STATUS",
+    entity: "folha",
+    entityId: entryId,
+    summary: `Marcou como paga a folha de ${entry.user.name} (${formatMonth(entry.month)})`,
+  });
   revalidatePath(`/painel/financeiro/folha/${entryId}`);
   revalidatePath("/painel/financeiro/folha");
   return { success: "Pagamento registrado." };
@@ -113,7 +149,17 @@ export async function markEntryPaid(entryId: string, _prev: FormState, formData:
 export async function unmarkEntryPaid(formData: FormData) {
   const user = await requireClinicUser(["ADMIN_CLINICA"]);
   const entryId = String(formData.get("entryId") ?? "");
-  await db.payrollEntry.updateMany({ where: { id: entryId, clinicId: user.clinicId }, data: { paidAt: null, paidMethod: null } });
+  const entry = await findEntry(user.clinicId, entryId);
+  if (!entry) return;
+  await db.payrollEntry.update({ where: { id: entry.id }, data: { paidAt: null, paidMethod: null } });
+  if (entry.paidAt) {
+    await audit(user, {
+      action: "STATUS",
+      entity: "folha",
+      entityId: entry.id,
+      summary: `Desmarcou o pagamento da folha de ${entry.user.name} (${formatMonth(entry.month)})`,
+    });
+  }
   revalidatePath(`/painel/financeiro/folha/${entryId}`);
   revalidatePath("/painel/financeiro/folha");
 }
@@ -144,8 +190,16 @@ export async function savePersonPayroll(userId: string, _prev: FormState, formDa
   const fields = formFields(formData, ["employmentType", "baseSalary", "payDay", "bankName", "bankAgency", "bankAccount", "pixKey"]);
   const parsed = personSchema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
-  const { count } = await db.user.updateMany({ where: { id: userId, clinicId: user.clinicId }, data: parsed.data });
-  if (!count) return { error: "Pessoa não encontrada.", fields };
+  const person = await db.user.findFirst({ where: { id: userId, clinicId: user.clinicId } });
+  if (!person) return { error: "Pessoa não encontrada.", fields };
+  await db.user.update({ where: { id: person.id }, data: parsed.data });
+  await audit(user, {
+    action: "EDITAR",
+    entity: "usuario",
+    entityId: person.id,
+    summary: `Editou os dados de pagamento de ${person.name}`,
+    changes: diffChanges(person, parsed.data),
+  });
   revalidatePath("/painel/financeiro/folha");
   return { success: "Dados de pagamento salvos.", fields };
 }

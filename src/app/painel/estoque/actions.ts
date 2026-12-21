@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
@@ -58,6 +59,12 @@ export async function registerEntry(_prev: FormState, formData: FormData): Promi
   if (!product) return { error: "Produto não encontrado.", fields };
 
   await db.$transaction((tx) => addStockEntry(tx, { ...parsed.data, clinicId: user.clinicId, userId: user.id }));
+  await audit(user, {
+    action: "CRIAR",
+    entity: "estoque",
+    entityId: product.id,
+    summary: `Entrada de ${parsed.data.quantity} ${product.unit} de ${product.name}${parsed.data.lot ? ` (lote ${parsed.data.lot})` : ""}`,
+  });
   refresh(product.id);
   return { success: `Entrada de ${parsed.data.quantity} ${product.unit} de ${product.name} registrada.` };
 }
@@ -79,6 +86,12 @@ export async function registerExit(_prev: FormState, formData: FormData): Promis
   await db.$transaction((tx) =>
     consumeStock(tx, { ...parsed.data, clinicId: user.clinicId, type: "SAIDA", userId: user.id }),
   );
+  await audit(user, {
+    action: "EDITAR",
+    entity: "estoque",
+    entityId: product.id,
+    summary: `Saída de ${parsed.data.quantity} ${product.unit} de ${product.name}: ${parsed.data.notes}`,
+  });
   refresh(product.id);
   return { success: `Saída de ${parsed.data.quantity} ${product.unit} registrada.` };
 }
@@ -109,6 +122,14 @@ export async function registerAdjustment(_prev: FormState, formData: FormData): 
   if (!product) return { error: "Produto não encontrado.", fields };
 
   const diff = await db.$transaction((tx) => adjustStock(tx, { ...parsed.data, clinicId: user.clinicId, userId: user.id }));
+  if (!diff.isZero()) {
+    await audit(user, {
+      action: "EDITAR",
+      entity: "estoque",
+      entityId: product.id,
+      summary: `Ajustou o saldo de ${product.name} para ${parsed.data.counted} ${product.unit} (diferença de ${diff.toString()})`,
+    });
+  }
   refresh(product.id);
   if (diff.isZero()) return { success: "O saldo já era esse. Nada mudou." };
   return { success: `Saldo ajustado para ${parsed.data.counted} ${product.unit}.` };
@@ -124,11 +145,16 @@ export async function updateMinStock(_prev: FormState, formData: FormData): Prom
   const fields = formFields(formData, ["medicationId", "minStock"]);
   const parsed = minSchema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
-  const { count } = await db.medication.updateMany({
-    where: { id: parsed.data.medicationId, clinicId: user.clinicId },
-    data: { minStock: parsed.data.minStock },
+  const before = await db.medication.findFirst({ where: { id: parsed.data.medicationId, clinicId: user.clinicId } });
+  if (!before) return { error: "Produto não encontrado.", fields };
+  await db.medication.update({ where: { id: before.id }, data: { minStock: parsed.data.minStock } });
+  await audit(user, {
+    action: "EDITAR",
+    entity: "estoque",
+    entityId: before.id,
+    summary: `Mudou o estoque mínimo de ${before.name}`,
+    changes: diffChanges(before, { minStock: parsed.data.minStock }),
   });
-  if (!count) return { error: "Produto não encontrado.", fields };
   refresh(parsed.data.medicationId);
   return { success: "Estoque mínimo atualizado.", fields };
 }

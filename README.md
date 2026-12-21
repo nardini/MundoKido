@@ -25,6 +25,8 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 | Financeiro: cobranças automáticas, recebimentos parciais, fiado com parcelas e recibos numerados | ✅ Pronto |
 | Tabela de serviços, dados fiscais da clínica e folha de pagamento (só admin) | ✅ Pronto |
 | Site público, página de cada clínica, demonstração com acesso rápido e deploy | ✅ Pronto |
+| Log de auditoria (quem fez o quê, quando, de qual IP e o que mudou) | ✅ Pronto |
+| Testes automatizados (unidade e com banco) rodando no GitHub Actions | ✅ Pronto |
 
 ## Tecnologias
 
@@ -91,12 +93,43 @@ Cada clínica tem uma página em `/clinica/<identificador>` (por exemplo `/clini
 - Cada recebimento gera um recibo numerado, com valor por extenso. Impressões de recibos e receituários ficam no histórico com usuário, data e hora.
 - Só o admin estorna recebimentos, cancela cobranças, registra a NFS-e emitida por fora e vê dados fiscais e folha de pagamento. A folha não calcula impostos: INSS e IRRF entram como desconto, com os valores do contador.
 
+## Auditoria
+
+Toda ação que altera dados no painel (cadastros, agenda, prontuário, estoque, financeiro, equipe, horários, clínicas), cada login e cada impressão de receituário ou recibo fica registrada em **Auditoria** no menu, com:
+
+- quem fez (nome e perfil guardados no momento da ação), data, hora e IP;
+- um resumo em português ("Recebeu R$ 30,00 (PIX) da cobrança nº 12, recibo nº 4");
+- nas edições, a lista de campos alterados com o valor antes e depois.
+
+O admin da clínica vê só a própria clínica; o admin do sistema vê todas. Dá para filtrar por área, ação, pessoa, período, texto ou um item específico. Senhas e dados bancários nunca vão para o log (só fica registrado que mudaram). O log não tem chave estrangeira: continua existindo mesmo se a pessoa ou o item forem apagados.
+
+Para registrar uma ação nova: `await audit(user, { action, entity, entityId, summary, changes: diffChanges(antes, depois) })` (veja `src/lib/audit.ts`). Uma falha ao gravar o log nunca derruba a ação.
+
+## Testes
+
+```bash
+npm test               # testes de unidade (sem banco)
+npm run test:db        # testes de integração com PostgreSQL
+npm run test:all       # os dois
+```
+
+Os testes de integração chamam as ações do painel de verdade (com o Prisma num banco real) e conferem permissões por perfil, isolamento entre clínicas, agenda, estoque, prontuário, financeiro e o log de auditoria. Eles **apagam todos os dados** do banco indicado em `TEST_DATABASE_URL`, então use um banco só para testes:
+
+```bash
+createdb vetclin_test
+TEST_DATABASE_URL="postgresql://usuario:senha@localhost:5432/vetclin_test" npm run test:db
+```
+
+Por segurança, os testes se recusam a rodar se `TEST_DATABASE_URL` apontar para o Supabase. No GitHub, o workflow `.github/workflows/ci.yml` roda tipos, lint e os dois tipos de teste em cada PR, com um PostgreSQL próprio.
+
 ## Estrutura
 
 ```
 prisma/            esquema do banco, migrações e seed
 src/app/           páginas (site, /entrar, /painel, /clinica/[slug])
-src/lib/           banco, autenticação, sessão e perfis
+src/lib/           banco, autenticação, sessão, perfis e auditoria
+tests/unit/        testes de unidade (Vitest)
+tests/integration/ testes das ações do painel com banco PostgreSQL
 legado/            versão original de 2018 (HTML + PHP), só para referência
 ```
 

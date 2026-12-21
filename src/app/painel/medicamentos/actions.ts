@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { formFields, optionalDecimal, optionalMoney, optionalText } from "@/lib/forms";
@@ -55,11 +56,16 @@ export async function saveMedication(medicationId: string | null, _prev: FormSta
       })
     : [];
 
+  const before = medicationId ? await db.medication.findFirst({ where: { id: medicationId, clinicId: user.clinicId } }) : null;
+  if (medicationId && !before) return { error: "Produto não encontrado.", fields };
+
+  let savedId = "";
   try {
     await db.$transaction(async (tx) => {
       const medication = medicationId
         ? await tx.medication.update({ where: { id: medicationId, clinicId: user.clinicId }, data })
         : await tx.medication.create({ data: { ...data, clinicId: user.clinicId } });
+      savedId = medication.id;
       // Guarda nos dois sentidos: se A é similar a B, B também é similar a A.
       await tx.medicationSimilar.deleteMany({ where: { OR: [{ medicationId: medication.id }, { similarId: medication.id }] } });
       if (similars.length) {
@@ -81,6 +87,13 @@ export async function saveMedication(medicationId: string | null, _prev: FormSta
     }
     throw error;
   }
+  await audit(user, {
+    action: before ? "EDITAR" : "CRIAR",
+    entity: "produto",
+    entityId: savedId,
+    summary: before ? `Editou o produto ${data.name}` : `Cadastrou o produto ${data.name}`,
+    changes: before ? diffChanges(before, data) : null,
+  });
   revalidatePath("/painel/medicamentos");
   revalidatePath("/painel/estoque");
   if (medicationId) {
@@ -96,5 +109,12 @@ export async function toggleMedicationActive(formData: FormData) {
   const medication = await db.medication.findFirst({ where: { id, clinicId: user.clinicId } });
   if (!medication) return;
   await db.medication.update({ where: { id }, data: { active: !medication.active } });
+  await audit(user, {
+    action: "STATUS",
+    entity: "produto",
+    entityId: id,
+    summary: medication.active ? `Desativou o produto ${medication.name}` : `Reativou o produto ${medication.name}`,
+    changes: diffChanges(medication, { active: !medication.active }),
+  });
   revalidatePath("/painel/medicamentos");
 }
