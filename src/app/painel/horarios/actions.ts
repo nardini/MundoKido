@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { formFields } from "@/lib/forms";
-import { dateOnly } from "@/lib/hours";
+import { dateOnly, WEEKDAY_LABELS } from "@/lib/hours";
 import { requireClinicUser } from "@/lib/session";
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido.");
@@ -30,6 +31,14 @@ export async function saveWeekHours(_prev: FormState, formData: FormData): Promi
     days.push({ weekday, open, opensAt: opensAt.data, closesAt: closesAt.data });
   }
 
+  const before = await db.openingHours.findMany({ where: { clinicId: admin.clinicId } });
+  const describe = (d: { open: boolean; opensAt: string; closesAt: string }) => (d.open ? `${d.opensAt}–${d.closesAt}` : "fechado");
+  const changes = days.flatMap((d) => {
+    const old = before.find((b) => b.weekday === d.weekday);
+    const from = old ? describe(old) : null;
+    const to = describe(d);
+    return from === to ? [] : [{ field: `weekday-${d.weekday}`, label: WEEKDAY_LABELS[d.weekday], from, to }];
+  });
   await db.$transaction(
     days.map((d) =>
       db.openingHours.upsert({
@@ -39,6 +48,7 @@ export async function saveWeekHours(_prev: FormState, formData: FormData): Promi
       }),
     ),
   );
+  await audit(admin, { action: "EDITAR", entity: "horario", summary: "Mudou o horário de funcionamento", changes });
   refresh();
   return { success: "Horário de funcionamento salvo." };
 }
@@ -74,10 +84,18 @@ export async function saveSpecialDay(_prev: FormState, formData: FormData): Prom
     closesAt: open === "sim" ? closesAt! : null,
     note,
   };
+  const existing = await db.specialDay.findUnique({ where: { clinicId_date: { clinicId: admin.clinicId, date: dateOnly(date) } } });
   await db.specialDay.upsert({
     where: { clinicId_date: { clinicId: admin.clinicId, date: dateOnly(date) } },
     create: { clinicId: admin.clinicId, date: dateOnly(date), ...data },
     update: data,
+  });
+  const [y, m, d] = date.split("-");
+  await audit(admin, {
+    action: existing ? "EDITAR" : "CRIAR",
+    entity: "horario",
+    summary: `${existing ? "Editou" : "Cadastrou"} o dia especial ${d}/${m}/${y}: ${note}`,
+    changes: existing ? diffChanges(existing, data) : null,
   });
   refresh();
   return { success: "Dia especial salvo." };
@@ -86,7 +104,14 @@ export async function saveSpecialDay(_prev: FormState, formData: FormData): Prom
 export async function deleteSpecialDay(formData: FormData) {
   const admin = await requireClinicUser(["ADMIN_CLINICA"]);
   const id = z.string().min(1).parse(formData.get("id"));
-  await db.specialDay.deleteMany({ where: { id, clinicId: admin.clinicId } });
+  const day = await db.specialDay.findFirst({ where: { id, clinicId: admin.clinicId } });
+  if (!day) return;
+  await db.specialDay.delete({ where: { id: day.id } });
+  await audit(admin, {
+    action: "EXCLUIR",
+    entity: "horario",
+    summary: `Removeu o dia especial ${day.date.toISOString().slice(0, 10).split("-").reverse().join("/")} (${day.note})`,
+  });
   refresh();
 }
 
@@ -102,7 +127,15 @@ export async function saveClinicContact(_prev: FormState, formData: FormData): P
   const fields = formFields(formData, ["phone", "email", "address"]);
   const parsed = contactSchema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+  const before = await db.clinic.findUniqueOrThrow({ where: { id: admin.clinicId } });
   const clinic = await db.clinic.update({ where: { id: admin.clinicId }, data: parsed.data, select: { slug: true } });
+  await audit(admin, {
+    action: "EDITAR",
+    entity: "clinica",
+    entityId: admin.clinicId,
+    summary: "Editou o contato público da clínica",
+    changes: diffChanges(before, parsed.data),
+  });
   revalidatePath("/painel/horarios");
   revalidatePath(`/clinica/${clinic.slug}`);
   return { success: "Contato salvo.", fields };

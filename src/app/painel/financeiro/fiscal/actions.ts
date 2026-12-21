@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { formatCnpj, formatPhone, isValidCnpj } from "@/lib/documents";
 import { TAX_REGIMES } from "@/lib/finance-labels";
@@ -38,10 +39,17 @@ export async function saveFiscal(_prev: FormState, formData: FormData): Promise<
   const fields = formFields(formData, FISCAL_FIELDS);
   const parsed = schema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+  const before = await db.clinicFiscal.findUnique({ where: { clinicId: user.clinicId } });
   await db.clinicFiscal.upsert({
     where: { clinicId: user.clinicId },
     create: { ...parsed.data, clinicId: user.clinicId },
     update: parsed.data,
+  });
+  await audit(user, {
+    action: before ? "EDITAR" : "CRIAR",
+    entity: "fiscal",
+    summary: "Editou os dados fiscais da clínica",
+    changes: diffChanges(before, parsed.data),
   });
   revalidatePath("/painel/financeiro/fiscal");
   return { success: "Dados fiscais salvos.", fields };
