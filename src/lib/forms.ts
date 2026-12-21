@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatCep, onlyDigits, UFS } from "./documents";
 import { parseMoney } from "./finance-labels";
 
 /** Texto opcional: string vazia vira null. */
@@ -60,3 +61,41 @@ export const requiredMoney = (label: string, max = 1_000_000) =>
       }
       return number;
     });
+
+/** UF opcional (sigla de um estado brasileiro). */
+export const optionalUf = optionalText
+  .refine((v) => !v || (UFS as readonly string[]).includes(v.toUpperCase()), "UF inválida.")
+  .transform((v) => v?.toUpperCase() ?? null);
+
+/** Campos de endereço com CEP (os mesmos de AddressFields). */
+export const addressShape = {
+  zipCode: optionalText
+    .refine((v) => !v || onlyDigits(v).length === 8, "CEP inválido.")
+    .transform((v) => (v ? formatCep(v) : null)),
+  street: optionalText,
+  addressNumber: optionalText,
+  complement: optionalText,
+  district: optionalText,
+  city: optionalText,
+  state: optionalUf,
+};
+
+export const ADDRESS_FIELDS = ["zipCode", "street", "addressNumber", "complement", "district", "city", "state"];
+
+type AddressParts = {
+  zipCode?: string | null;
+  street?: string | null;
+  addressNumber?: string | null;
+  complement?: string | null;
+  district?: string | null;
+  city?: string | null;
+  state?: string | null;
+};
+
+/** Endereço em uma linha: "Rua X, 123, apto 4 - Bairro, Cidade/UF - CEP 00000-000". */
+export function composeAddress(a: AddressParts) {
+  const street = [a.street, a.addressNumber, a.complement].filter(Boolean).join(", ");
+  const place = [a.city, a.state].filter(Boolean).join("/");
+  const parts = [street, [a.district, place].filter(Boolean).join(", "), a.zipCode && `CEP ${a.zipCode}`].filter(Boolean);
+  return parts.length ? parts.join(" - ") : null;
+}

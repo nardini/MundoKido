@@ -33,10 +33,11 @@ export async function AdminPanel({ clinicId, timezone, today }: { clinicId: stri
     }),
   ]);
 
-  const [received, receivable, overdue] = await Promise.all([
+  const [received, receivable, overdue, billsLate] = await Promise.all([
     db.payment.aggregate({ where: { clinicId, reversedAt: null, paidAt: { gte: start, lt: end } }, _sum: { amount: true } }),
     db.charge.aggregate({ where: { clinicId, status: { in: ["ABERTA", "PARCIAL"] } }, _sum: { total: true, paid: true } }),
     overdueInstallments(clinicId, timezone),
+    db.expense.aggregate({ where: { clinicId, paidAt: null, dueDate: { lt: new Date(`${today}T00:00:00Z`) } }, _sum: { amount: true }, _count: { _all: true } }),
   ]);
   const money = [
     { label: "Recebido em 30 dias", value: formatMoney(received._sum.amount), href: "/painel/financeiro?filtro=pagas", tone: "text-teal-700" },
@@ -46,6 +47,12 @@ export async function AdminPanel({ clinicId, timezone, today }: { clinicId: stri
       value: formatMoney(overdue.reduce((s, c) => s + c.lateAmount, 0)),
       href: "/painel/financeiro?filtro=atrasadas",
       tone: overdue.length ? "text-red-700" : "text-slate-900",
+    },
+    {
+      label: "Contas a pagar vencidas",
+      value: formatMoney(billsLate._sum.amount),
+      href: "/painel/financeiro/despesas",
+      tone: billsLate._count._all ? "text-red-700" : "text-slate-900",
     },
   ];
 
@@ -80,7 +87,7 @@ export async function AdminPanel({ clinicId, timezone, today }: { clinicId: stri
         <h2 className="text-lg font-semibold">Painel do administrador</h2>
         <p className="text-sm text-slate-500">Últimos 30 dias</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {money.map((m) => (
           <Link key={m.label} href={m.href} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-300">
             <p className="text-sm font-medium text-slate-600">{m.label}</p>

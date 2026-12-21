@@ -52,3 +52,36 @@ export function formatCnpj(value: string) {
   const d = onlyDigits(value);
   return d.length === 14 ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : value.trim();
 }
+
+/* Máscaras aplicadas enquanto a pessoa digita (aceitam o valor incompleto). */
+
+export function maskCpf(value: string) {
+  const d = onlyDigits(value).slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+  if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+}
+
+export function maskPhone(value: string) {
+  const d = onlyDigits(value).slice(0, 11);
+  if (d.length === 0) return "";
+  if (d.length <= 2) return `(${d}`;
+  const local = d.slice(2);
+  // Fixo tem 8 dígitos (0000-0000); celular tem 9 (00000-0000).
+  const split = d.length === 11 ? 5 : 4;
+  if (local.length <= split) return `(${d.slice(0, 2)}) ${local}`;
+  return `(${d.slice(0, 2)}) ${local.slice(0, split)}-${local.slice(split)}`;
+}
+
+export function maskCep(value: string) {
+  const d = onlyDigits(value).slice(0, 8);
+  return d.length <= 5 ? d : `${d.slice(0, 5)}-${d.slice(5)}`;
+}
+
+/** E-mail enquanto digita: sem espaços e em minúsculas. */
+export function maskEmail(value: string) {
+  return value.replace(/\s/g, "").toLowerCase();
+}
+
+export const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);

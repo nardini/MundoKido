@@ -1,6 +1,7 @@
 import type {
   ChargeStatus,
   EmploymentType,
+  ExpenseCategory,
   PaymentMethod,
   TaxRegime,
 } from "@/generated/prisma/enums";
@@ -139,4 +140,27 @@ export function moneyInWords(value: number) {
   }
   if (centavos) parts.push(`${integerInWords(centavos)} ${centavos === 1 ? "centavo" : "centavos"}`);
   return parts.length ? parts.join(" e ") : "zero real";
+}
+
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  ALUGUEL: "Aluguel",
+  FORNECEDORES: "Fornecedores",
+  CONTAS_CONSUMO: "Água, luz e internet",
+  IMPOSTOS: "Impostos e taxas",
+  SERVICOS: "Serviços (contador, limpeza...)",
+  MANUTENCAO: "Manutenção",
+  MARKETING: "Marketing",
+  OUTROS: "Outros",
+};
+export const EXPENSE_CATEGORIES = Object.keys(EXPENSE_CATEGORY_LABELS) as ExpenseCategory[];
+
+/** "2026-12" deslocado em N meses. */
+export function shiftMonth(month: string, delta: number) {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+
+/** Primeiro dia do mês e primeiro dia do mês seguinte, como datas puras (UTC). */
+export function monthBounds(month: string) {
+  return { start: new Date(`${month}-01T00:00:00Z`), end: new Date(`${shiftMonth(month, 1)}-01T00:00:00Z`) };
 }
