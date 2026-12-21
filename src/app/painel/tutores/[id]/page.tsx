@@ -64,7 +64,14 @@ export default async function TutorPage({ params, searchParams }: PageProps<"/pa
               phone: tutor.phone,
               email: tutor.email ?? "",
               cpf: tutor.cpf ?? "",
-              address: tutor.address ?? "",
+              zipCode: tutor.zipCode ?? "",
+              // Cadastros antigos só têm o endereço em uma linha: ele vai para o campo Rua.
+              street: tutor.street ?? (tutor.zipCode || tutor.city ? "" : (tutor.address ?? "")),
+              addressNumber: tutor.addressNumber ?? "",
+              complement: tutor.complement ?? "",
+              district: tutor.district ?? "",
+              city: tutor.city ?? "",
+              state: tutor.state ?? "",
               notes: tutor.notes ?? "",
             }}
           />

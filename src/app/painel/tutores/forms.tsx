@@ -1,8 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { AddressFields } from "@/components/address-fields";
 import { Button } from "@/components/ui/button";
 import { DatePicker, Field, FormMessage, Input, Select, Textarea } from "@/components/ui/form";
+import { MaskedInput } from "@/components/ui/masked-input";
 import type { FormState } from "@/lib/form-state";
 import { SEX_LABELS, SEXES, SPECIES, SPECIES_LABELS } from "@/lib/labels";
 import { savePet, saveTutor } from "./actions";
@@ -16,23 +18,21 @@ export function TutorForm({ tutorId = null, initial = {} }: { tutorId?: string |
   return (
     <form action={action} className="space-y-4">
       <FormMessage state={state} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nome completo" htmlFor="name">
+      <div className="grid gap-4 sm:grid-cols-6">
+        <Field label="Nome completo" htmlFor="name" className="sm:col-span-6">
           <Input id="name" name="name" defaultValue={v.name} required />
         </Field>
-        <Field label="Telefone / WhatsApp" htmlFor="phone">
-          <Input id="phone" name="phone" type="tel" defaultValue={v.phone} placeholder="(11) 90000-0000" required />
+        <Field label="Telefone / WhatsApp" htmlFor="phone" className="sm:col-span-2">
+          <MaskedInput mask="phone" id="phone" name="phone" defaultValue={v.phone} required />
         </Field>
-        <Field label="E-mail" htmlFor="email">
-          <Input id="email" name="email" type="email" defaultValue={v.email} />
+        <Field label="E-mail" htmlFor="email" className="sm:col-span-2">
+          <MaskedInput mask="email" id="email" name="email" defaultValue={v.email} />
         </Field>
-        <Field label="CPF" htmlFor="cpf">
-          <Input id="cpf" name="cpf" defaultValue={v.cpf} placeholder="000.000.000-00" />
+        <Field label="CPF" htmlFor="cpf" className="sm:col-span-2">
+          <MaskedInput mask="cpf" id="cpf" name="cpf" defaultValue={v.cpf} />
         </Field>
-        <Field label="Endereço" htmlFor="address" className="sm:col-span-2">
-          <Input id="address" name="address" defaultValue={v.address} />
-        </Field>
-        <Field label="Observações" htmlFor="notes" className="sm:col-span-2">
+        <AddressFields initial={v} />
+        <Field label="Observações" htmlFor="notes" className="sm:col-span-6">
           <Textarea id="notes" name="notes" defaultValue={v.notes} />
         </Field>
       </div>

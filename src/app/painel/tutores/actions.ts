@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { formatCpf, formatPhone, isValidCpf, onlyDigits } from "@/lib/documents";
 import type { FormState } from "@/lib/form-state";
-import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
+import { ADDRESS_FIELDS, addressShape, composeAddress, formFields, optionalDecimal, optionalText } from "@/lib/forms";
 import { SEXES, SPECIES } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 
@@ -23,7 +23,7 @@ const tutorSchema = z.object({
   cpf: optionalText
     .refine((v) => !v || isValidCpf(v), "CPF inválido. Confira os números.")
     .transform((v) => (v ? formatCpf(v) : null)),
-  address: optionalText,
+  ...addressShape,
   notes: optionalText,
 });
 
@@ -57,7 +57,7 @@ async function findDuplicateTutor(
   return null;
 }
 
-const TUTOR_FIELDS = ["name", "phone", "email", "cpf", "address", "notes"];
+const TUTOR_FIELDS = ["name", "phone", "email", "cpf", ...ADDRESS_FIELDS, "notes"];
 
 /** Cria (tutorId null) ou atualiza um tutor da clínica de quem está logado. */
 export async function saveTutor(tutorId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -68,15 +68,16 @@ export async function saveTutor(tutorId: string | null, _prev: FormState, formDa
 
   const duplicate = await findDuplicateTutor(user.clinicId, tutorId, parsed.data);
   if (duplicate) return { error: duplicate, fields };
+  const data = { ...parsed.data, address: composeAddress(parsed.data) };
 
   if (tutorId) {
-    const { count } = await db.tutor.updateMany({ where: { id: tutorId, clinicId: user.clinicId }, data: parsed.data });
+    const { count } = await db.tutor.updateMany({ where: { id: tutorId, clinicId: user.clinicId }, data });
     if (!count) return { error: "Tutor não encontrado." };
     revalidatePath(`/painel/tutores/${tutorId}`);
     return { success: "Dados do tutor salvos.", fields };
   }
 
-  const tutor = await db.tutor.create({ data: { ...parsed.data, clinicId: user.clinicId } });
+  const tutor = await db.tutor.create({ data: { ...data, clinicId: user.clinicId } });
   redirect(`/painel/tutores/${tutor.id}?novo=1`);
 }
 

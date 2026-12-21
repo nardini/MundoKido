@@ -170,17 +170,25 @@ model Verification {
 // ---------------------------------------------------------------------------
 
 model Tutor {
-  id        String   @id @default(cuid())
-  clinicId  String
-  clinic    Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  name      String
-  cpf       String?
-  phone     String
-  email     String?
-  address   String?
-  notes     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            String   @id @default(cuid())
+  clinicId      String
+  clinic        Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name          String
+  cpf           String?
+  phone         String
+  email         String?
+  /// Endereço em uma linha (montado a partir dos campos abaixo; usado em receituário e recibo).
+  address       String?
+  zipCode       String?
+  street        String?
+  addressNumber String?
+  complement    String?
+  district      String?
+  city          String?
+  state         String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   pets    Pet[]
   charges Charge[]
