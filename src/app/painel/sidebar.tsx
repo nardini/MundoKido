@@ -44,7 +44,7 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "flex flex-col gap-6 border-b border-slate-200 bg-white p-4 transition-[width] duration-200 md:sticky md:top-0 md:h-dvh md:border-r md:border-b-0",
+        "flex flex-col gap-6 print:hidden border-b border-slate-200 bg-white p-4 transition-[width] duration-200 md:sticky md:top-0 md:h-dvh md:border-r md:border-b-0",
         collapsed ? "md:w-[4.5rem] md:px-3" : "md:w-64",
       )}
     >
