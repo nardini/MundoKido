@@ -21,6 +21,7 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 | Prontuário com medicamentos aplicados e catálogo de produtos com similares | ✅ Pronto |
 | Estoque com lotes, validade, baixa automática e alertas | ✅ Pronto |
 | Painel do administrador com indicadores dos últimos 30 dias | ✅ Pronto |
+| Carteira de vacinação do pet, com lista de reforços atrasados e próximos e carteira impressa | ✅ Pronto |
 | Receituário impresso, com histórico de quem imprimiu e quando | ✅ Pronto |
 | Financeiro: cobranças automáticas, recebimentos parciais, fiado com parcelas e recibos numerados | ✅ Pronto |
 | Tabela de serviços, dados fiscais da clínica e folha de pagamento (só admin) | ✅ Pronto |
@@ -90,6 +91,13 @@ Cada clínica tem uma página em `/clinica/<identificador>` (por exemplo `/clini
 - A recepção registra recebimentos de qualquer valor até o saldo. Cartão parcelado quita a dívida do cliente (quem parcela é a operadora); no **fiado** a clínica combina parcelas mensais e cada pagamento abate a parcela mais antiga.
 - Cada recebimento gera um recibo numerado, com valor por extenso. Impressões de recibos e receituários ficam no histórico com usuário, data e hora.
 - Só o admin estorna recebimentos, cancela cobranças, registra a NFS-e emitida por fora e vê dados fiscais e folha de pagamento. A folha não calcula impostos: INSS e IRRF entram como desconto, com os valores do contador.
+
+## Carteira de vacinação
+
+- Vacina aplicada em um atendimento (produto da categoria Vacina) entra sozinha na carteira do pet, com o lote que saiu do estoque e o reforço calculado pelo intervalo cadastrado no produto ("Reforço a cada X dias").
+- Doses antigas ou de outra clínica são registradas à mão na ficha do pet (sem baixa de estoque nem cobrança). A recepção pode transcrever doses de outra clínica; doses aplicadas aqui são do veterinário ou do admin.
+- Quando a mesma vacina é aplicada de novo, o reforço da dose anterior aparece como feito e sai dos alertas.
+- **Agenda > Reforços de vacina** lista os atrasados e os dos próximos 7, 30 ou 60 dias, com o telefone do tutor e um atalho para agendar. A visão geral mostra quantos estão atrasados ou vencem na semana.
 
 ## Estrutura
 

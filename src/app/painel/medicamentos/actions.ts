@@ -19,9 +19,22 @@ const schema = z.object({
   presentation: optionalText,
   unit: z.string().trim().min(1, "Informe a unidade da dose (ml, comprimido, mg...)."),
   salePrice: optionalMoney("Preço de venda"),
+  boosterDays: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value) return null;
+      const days = Number(value);
+      if (!Number.isInteger(days) || days < 1 || days > 3650) {
+        ctx.addIssue({ code: "custom", message: "Reforço: informe um número de dias entre 1 e 3650." });
+        return z.NEVER;
+      }
+      return days;
+    }),
 });
 
-const FIELDS = ["name", "category", "activeIngredient", "presentation", "unit", "minStock", "salePrice"];
+const FIELDS = ["name", "category", "activeIngredient", "presentation", "unit", "minStock", "salePrice", "boosterDays"];
 
 /** Cria (medicationId null) ou atualiza um produto, junto com a lista de similares. */
 export async function saveMedication(medicationId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -29,7 +42,8 @@ export async function saveMedication(medicationId: string | null, _prev: FormSta
   const fields = formFields(formData, FIELDS);
   const parsed = schema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
-  const data = parsed.data;
+  // Intervalo de reforço só vale para vacinas.
+  const data = { ...parsed.data, boosterDays: parsed.data.category === "VACINA" ? parsed.data.boosterDays : null };
 
   const sameName = await db.medication.findFirst({
     where: {
