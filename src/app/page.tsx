@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Clock,
   PackageSearch,
+  PawPrint,
   ShieldCheck,
   Stethoscope,
   Users,
@@ -40,6 +41,7 @@ const highlights = [
   { icon: BellRing, text: "Alertas de estoque e validade na tela inicial" },
   { icon: Clock, text: "Horário de funcionamento e feriados direto na agenda" },
   { icon: Building2, text: "Várias clínicas no mesmo sistema, cada uma com seus dados" },
+  { icon: PawPrint, text: "Portal do tutor: histórico do pet e agendamento online" },
 ];
 
 export default async function Home() {

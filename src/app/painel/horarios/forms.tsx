@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePicker, Field, FormMessage, Input, Select } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
-import { saveClinicContact, saveSpecialDay, saveWeekHours } from "./actions";
+import { saveBookingSettings, saveClinicContact, saveSpecialDay, saveWeekHours } from "./actions";
 
 type WeekHours = { weekday: number; open: boolean; opensAt: string; closesAt: string };
 
@@ -126,6 +126,31 @@ export function ContactForm({ initial }: { initial: { phone: string; email: stri
         </Field>
       </div>
       <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Salvando..." : "Salvar contato"}</Button>
+    </form>
+  );
+}
+
+export function BookingSettingsForm({ initial }: { initial: { onlineBooking: boolean; bookingLeadHours: number } }) {
+  const [state, action, pending] = useActionState(saveBookingSettings, null);
+  return (
+    <form action={action} className="space-y-4">
+      <FormMessage state={state} />
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" name="onlineBooking" defaultChecked={initial.onlineBooking} className="size-4 rounded border-slate-300 text-teal-600" />
+        Tutores podem marcar e desmarcar consultas pelo portal
+      </label>
+      <Field label="Antecedência mínima (horas)" htmlFor="bookingLeadHours" className="max-w-xs">
+        <Input
+          id="bookingLeadHours"
+          name="bookingLeadHours"
+          type="number"
+          min={0}
+          max={168}
+          defaultValue={state?.fields?.bookingLeadHours ?? initial.bookingLeadHours}
+          required
+        />
+      </Field>
+      <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Salvando..." : "Salvar"}</Button>
     </form>
   );
 }

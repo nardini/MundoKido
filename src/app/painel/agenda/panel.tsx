@@ -62,6 +62,7 @@ export async function AppointmentPanel({ id, user, closeHref }: { id: string; us
               <span className={cn("mr-1.5 size-2 rounded-full", STATUS_COLORS[appointment.status].dot)} aria-hidden />
               {STATUS_LABELS[appointment.status]}
             </Badge>
+            {appointment.source === "PORTAL" && <Badge className="bg-teal-50 text-teal-700 ring-teal-200">Online</Badge>}
           </div>
           <p className="mt-3 flex items-center gap-2 text-sm font-medium text-slate-800">
             <CalendarClock className="size-4 text-slate-500" aria-hidden />
@@ -147,7 +148,7 @@ export async function AppointmentPanel({ id, user, closeHref }: { id: string; us
         )}
 
         <div className="space-y-1 border-t border-slate-100 pt-4 text-xs text-slate-400">
-          {appointment.createdBy && <p>Marcada por {appointment.createdBy.name} em {formatDateTime(appointment.createdAt, user.timezone)}</p>}
+          {appointment.createdBy && <p>Marcada {appointment.source === "PORTAL" ? "pelo tutor no portal" : `por ${appointment.createdBy.name}`} em {formatDateTime(appointment.createdAt, user.timezone)}</p>}
           <Link href={`/painel/agenda/${appointment.id}`} className="inline-flex items-center gap-1 text-slate-500 hover:text-teal-700">
             Abrir em página inteira <ExternalLink className="size-3" aria-hidden />
           </Link>

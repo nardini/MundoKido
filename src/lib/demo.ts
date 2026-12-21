@@ -6,6 +6,7 @@ export const DEMO_ACCOUNTS = [
   { key: "admin", email: "admin@vetclin.dev", label: "Admin da clínica", description: "Vê tudo: painel, equipe, horários e estoque" },
   { key: "vet", email: "vet@vetclin.dev", label: "Veterinário", description: "Agenda, atendimento e prontuário" },
   { key: "recepcao", email: "recepcao@vetclin.dev", label: "Recepção", description: "Agenda, tutores, pets e estoque" },
+  { key: "tutor", email: "tutor@vetclin.dev", label: "Tutor (portal)", description: "Histórico dos pets e agendamento online" },
 ] as const;
 
 export type DemoKey = (typeof DEMO_ACCOUNTS)[number]["key"];
