@@ -55,6 +55,7 @@ model Clinic {
   payrollEntries     PayrollEntry[]
   vaccinations       Vaccination[]
   portalInvites      PortalInvite[]
+  expenses           Expense[]
 
   @@map("clinic")
 }
@@ -118,6 +119,8 @@ model User {
   paymentsReversed   Payment[]           @relation("PaymentReversedBy")
   receiptPrints      ReceiptPrint[]
   payrollEntries     PayrollEntry[]
+  expensesCreated    Expense[]           @relation("ExpenseCreatedBy")
+  expensesPaid       Expense[]           @relation("ExpensePaidBy")
   vaccinationsGiven  Vaccination[]       @relation("VaccinationVet")
   vaccinationsAdded  Vaccination[]       @relation("VaccinationCreatedBy")
 
@@ -181,17 +184,25 @@ model Verification {
 // ---------------------------------------------------------------------------
 
 model Tutor {
-  id        String   @id @default(cuid())
-  clinicId  String
-  clinic    Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  name      String
-  cpf       String?
-  phone     String
-  email     String?
-  address   String?
-  notes     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            String   @id @default(cuid())
+  clinicId      String
+  clinic        Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name          String
+  cpf           String?
+  phone         String
+  email         String?
+  /// Endereço em uma linha (montado a partir dos campos abaixo; usado em receituário e recibo).
+  address       String?
+  zipCode       String?
+  street        String?
+  addressNumber String?
+  complement    String?
+  district      String?
+  city          String?
+  state         String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   // Acesso ao portal do tutor
   portalUserId String?
@@ -828,4 +839,43 @@ model PortalInvite {
 
   @@index([tutorId])
   @@map("portal_invite")
+}
+
+enum ExpenseCategory {
+  ALUGUEL
+  FORNECEDORES
+  CONTAS_CONSUMO
+  IMPOSTOS
+  SERVICOS
+  MANUTENCAO
+  MARKETING
+  OUTROS
+}
+
+/// Conta a pagar da clínica (aluguel, fornecedor, luz...). Contas mensais são criadas juntas, com o mesmo seriesId.
+model Expense {
+  id          String          @id @default(cuid())
+  clinicId    String
+  clinic      Clinic          @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  description String
+  category    ExpenseCategory
+  supplier    String?
+  amount      Decimal         @db.Decimal(10, 2)
+  dueDate     DateTime        @db.Date
+  seriesId    String? // contas que se repetem todo mês
+  installment Int? // 1, 2, 3... dentro da série
+  paidAt      DateTime?       @db.Date
+  paidMethod  PaymentMethod?
+  paidById    String?
+  paidBy      User?           @relation("ExpensePaidBy", fields: [paidById], references: [id], onDelete: SetNull)
+  notes       String?
+  createdById String?
+  createdBy   User?           @relation("ExpenseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([clinicId, dueDate])
+  @@index([clinicId, paidAt])
+  @@index([seriesId])
+  @@map("expense")
 }

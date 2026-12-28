@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { formatCep, formatCpf, formatPhone, isValidCpf, onlyDigits, UFS } from "@/lib/documents";
-import { optionalText } from "@/lib/forms";
+import { formatCpf, formatPhone, isValidCpf, onlyDigits } from "@/lib/documents";
+import { addressShape, optionalText, optionalUf } from "@/lib/forms";
 import { CLINIC_ROLES } from "@/lib/roles";
 
 const optionalDate = (label: string) =>
@@ -22,8 +22,6 @@ const optionalPhone = (label: string) =>
     .refine((v) => !v || onlyDigits(v).length >= 10, `${label}: informe o número com DDD.`)
     .transform((v) => (v ? formatPhone(v) : null));
 
-const optionalUf = optionalText.refine((v) => !v || (UFS as readonly string[]).includes(v.toUpperCase()), "UF inválida.");
-
 /** Ficha completa de uma pessoa da equipe. */
 export const memberSchema = z
   .object({
@@ -44,21 +42,13 @@ export const memberSchema = z
       .refine((v) => onlyDigits(v).length >= 10, "Informe o celular com DDD.")
       .transform(formatPhone),
     crmv: optionalText.transform((v) => (v ? onlyDigits(v) || v : null)),
-    crmvUf: optionalUf.transform((v) => v?.toUpperCase() ?? null),
+    crmvUf: optionalUf,
     specialty: optionalText,
     hiredAt: optionalDate("Data de admissão"),
     emergencyName: optionalText,
     emergencyRelation: optionalText,
     emergencyPhone: optionalPhone("Telefone de emergência"),
-    zipCode: optionalText
-      .refine((v) => !v || onlyDigits(v).length === 8, "CEP inválido.")
-      .transform((v) => (v ? formatCep(v) : null)),
-    street: optionalText,
-    addressNumber: optionalText,
-    complement: optionalText,
-    district: optionalText,
-    city: optionalText,
-    state: optionalUf.transform((v) => v?.toUpperCase() ?? null),
+    ...addressShape,
     notes: optionalText,
   })
   .superRefine((value, ctx) => {

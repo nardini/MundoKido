@@ -1,5 +1,5 @@
 // Dados de demonstração do financeiro: serviços, preços, cobranças com recebimentos e fiado, dados fiscais e folha.
-import type { PaymentMethod, PrismaClient } from "../src/generated/prisma/client";
+import type { PaymentMethod, Prisma, PrismaClient } from "../src/generated/prisma/client";
 import { allocateInstallments, createChargeForRecord, recalcCharge, splitAmount } from "../src/lib/finance";
 import { round2 } from "../src/lib/finance-labels";
 
@@ -58,6 +58,59 @@ export async function seedFinance(db: PrismaClient, clinicId: string) {
 
   await seedCharges(db, clinicId);
   await seedPayroll(db, clinicId);
+  await seedExpenses(db, clinicId);
+}
+
+async function seedExpenses(db: PrismaClient, clinicId: string) {
+  if (await db.expense.count({ where: { clinicId } })) return;
+  const admin = await db.user.findFirst({ where: { clinicId, role: "ADMIN_CLINICA" } });
+  const now = new Date();
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const day = (monthOffset: number, d: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + monthOffset, d));
+
+  // Contas mensais: 12 meses a partir do mês passado.
+  const monthly = [
+    { description: "Aluguel da sala", category: "ALUGUEL", supplier: "Imobiliária Exemplo", amount: 1800, d: 10 },
+    { description: "Energia elétrica", category: "CONTAS_CONSUMO", supplier: "Distribuidora Exemplo", amount: 320, d: 15 },
+    { description: "Água e esgoto", category: "CONTAS_CONSUMO", supplier: null, amount: 90, d: 20 },
+    { description: "Internet e telefone", category: "CONTAS_CONSUMO", supplier: "Operadora Exemplo", amount: 120, d: 5 },
+    { description: "Honorários do contador", category: "SERVICOS", supplier: "Escritório Contábil Exemplo", amount: 450, d: 7 },
+  ] as const;
+  const rows: Prisma.ExpenseCreateManyInput[] = monthly.flatMap((m) => {
+    const seriesId = crypto.randomUUID();
+    return Array.from({ length: 12 }, (_, i) => {
+      const dueDate = day(i - 1, m.d);
+      // Mês passado: tudo pago. Este mês: pago o que já venceu, menos a água (fica vencida para a demo).
+      const paid = i === 0 || (i === 1 && dueDate < today && m.description !== "Água e esgoto");
+      return {
+        clinicId,
+        description: m.description,
+        category: m.category,
+        supplier: m.supplier,
+        amount: m.amount,
+        dueDate,
+        seriesId,
+        installment: i + 1,
+        paidAt: paid ? dueDate : null,
+        paidMethod: paid ? ("PIX" as const) : null,
+        paidById: paid ? (admin?.id ?? null) : null,
+        createdById: admin?.id ?? null,
+      };
+    });
+  });
+  rows.push(
+    {
+      clinicId, description: "Compra de medicamentos e vacinas", category: "FORNECEDORES", supplier: "Distribuidora Vet Exemplo",
+      amount: 1240, dueDate: day(0, 25),
+      paidAt: null, paidMethod: null, paidById: null, createdById: admin?.id ?? null,
+    },
+    {
+      clinicId, description: "Manutenção da autoclave", category: "MANUTENCAO", supplier: "Técnico Exemplo",
+      amount: 280, dueDate: day(-1, 18),
+      paidAt: day(-1, 18), paidMethod: "DINHEIRO", paidById: admin?.id ?? null, createdById: admin?.id ?? null,
+    },
+  );
+  await db.expense.createMany({ data: rows });
 }
 
 async function seedCharges(db: PrismaClient, clinicId: string) {
