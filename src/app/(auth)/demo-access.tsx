@@ -1,12 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
-import { Loader2, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
+import { Loader2, PawPrint, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
 import { FormMessage } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { demoSignIn } from "./actions";
 
-const ICONS = { admin: ShieldCheck, vet: Stethoscope, recepcao: UserRound } as const;
+const ICONS = { admin: ShieldCheck, vet: Stethoscope, recepcao: UserRound, tutor: PawPrint } as const;
 
 type Account = { key: keyof typeof ICONS; label: string; description: string };
 
@@ -17,7 +17,7 @@ export function DemoAccess({ accounts, tone = "light" }: { accounts: readonly Ac
   return (
     <form action={action} className="space-y-3">
       <FormMessage state={state} />
-      <div className={cn("grid gap-2", tone === "card" && "sm:grid-cols-3")}>
+      <div className={cn("grid gap-2", tone === "card" ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2")}>
         {accounts.map((account) => {
           const Icon = ICONS[account.key];
           return (

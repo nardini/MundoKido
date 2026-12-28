@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
@@ -10,6 +11,8 @@ import { ROUTES } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 import { consumeStock } from "@/lib/stock";
 import { createChargeForRecord } from "@/lib/finance";
+import { todayIn } from "@/lib/dates";
+import { addVaccinationFromAdministration } from "@/lib/vaccines";
 
 const administrationSchema = z.object({
   medicationId: z.string().min(1, "Escolha o medicamento."),
@@ -62,7 +65,7 @@ export async function createRecord(
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
   const { medications, ...data } = parsed.data;
 
-  const pet = await db.pet.findFirst({ where: { id: context.petId, clinicId: user.clinicId }, select: { id: true } });
+  const pet = await db.pet.findFirst({ where: { id: context.petId, clinicId: user.clinicId }, select: { id: true, name: true } });
   if (!pet) return { error: "Pet não encontrado.", fields };
 
   if (context.appointmentId) {
@@ -75,8 +78,12 @@ export async function createRecord(
   }
 
   const medicationIds = [...new Set(medications.map((m) => m.medicationId))];
-  const found = await db.medication.count({ where: { id: { in: medicationIds }, clinicId: user.clinicId } });
-  if (found !== medicationIds.length) return { error: "Algum medicamento não foi encontrado no catálogo.", fields };
+  const catalog = await db.medication.findMany({
+    where: { id: { in: medicationIds }, clinicId: user.clinicId },
+    select: { id: true, name: true, category: true, boosterDays: true },
+  });
+  const byId = new Map(catalog.map((m) => [m.id, m]));
+  if (catalog.length !== medicationIds.length) return { error: "Algum medicamento não foi encontrado no catálogo.", fields };
 
   const record = await db.$transaction(async (tx) => {
     const created = await tx.medicalRecord.create({
@@ -101,6 +108,18 @@ export async function createRecord(
         userId: user.id,
         administrationId: administration.id,
       });
+      // Vacina aplicada também entra na carteira de vacinação do pet, com o reforço sugerido.
+      const product = byId.get(m.medicationId)!;
+      if (product.category === "VACINA") {
+        await addVaccinationFromAdministration(tx, {
+          clinicId: user.clinicId,
+          petId: pet.id,
+          vetId: user.id,
+          administrationId: administration.id,
+          medication: product,
+          appliedOn: todayIn(user.timezone),
+        });
+      }
     }
     if (context.appointmentId) {
       await tx.appointment.update({ where: { id: context.appointmentId }, data: { status: "CONCLUIDA" } });
@@ -113,18 +132,30 @@ export async function createRecord(
     return created;
   });
 
+  await audit(user, {
+    action: "CRIAR",
+    entity: "prontuario",
+    entityId: record.id,
+    summary:
+      `Registrou atendimento de ${pet.name}` +
+      (medications.length ? ` com ${medications.length} ${medications.length === 1 ? "medicamento aplicado" : "medicamentos aplicados"}` : ""),
+  });
   redirect(`/painel/prontuario/${record.id}?novo=1`);
 }
 
 /** Guarda no histórico que o receituário do atendimento foi impresso (quem e quando). */
 export async function registerPrescriptionPrint(recordId: string) {
   const user = await requireClinicUser(["ADMIN_CLINICA", "VETERINARIO"]);
-  const record = await db.medicalRecord.findFirst({ where: { id: recordId, clinicId: user.clinicId }, select: { id: true } });
+  const record = await db.medicalRecord.findFirst({
+    where: { id: recordId, clinicId: user.clinicId },
+    select: { id: true, pet: { select: { name: true } } },
+  });
   if (!record) return { ok: false as const };
   const print = await db.prescriptionPrint.create({
     data: { clinicId: user.clinicId, recordId: record.id, printedById: user.id },
     select: { printedAt: true },
   });
+  await audit(user, { action: "IMPRIMIR", entity: "prontuario", entityId: record.id, summary: `Imprimiu o receituário de ${record.pet.name}` });
   revalidatePath(`/painel/prontuario/${record.id}`);
   return { ok: true as const, printedAt: print.printedAt.toISOString() };
 }

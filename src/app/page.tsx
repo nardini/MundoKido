@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -9,11 +8,14 @@ import {
   ClipboardList,
   Clock,
   PackageSearch,
+  PawPrint,
   ShieldCheck,
   Stethoscope,
   Users,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { ScreenImage } from "@/components/screen-image";
+import { ThemeToggle } from "@/components/theme";
 import { buttonClasses } from "@/components/ui/button";
 import { DEMO_ACCOUNTS, isDemoEnabled } from "@/lib/demo";
 import { DemoAccess } from "./(auth)/demo-access";
@@ -30,16 +32,17 @@ const features = [
 ];
 
 const screens = [
-  { src: "/telas/agenda.webp", alt: "Agenda do mês com consultas coloridas por status", title: "Agenda", text: "Veja o mês inteiro, os feriados e os dias de plantão de relance." },
-  { src: "/telas/consulta.webp", alt: "Painel lateral com os detalhes de uma consulta", title: "Consulta ao lado", text: "Confirme, remarque ou inicie o atendimento sem sair da agenda." },
-  { src: "/telas/painel.webp", alt: "Painel do administrador com gráficos", title: "Painel", text: "Os números da clínica nos últimos 30 dias, sem planilha." },
-  { src: "/telas/estoque.webp", alt: "Estoque com alertas de produtos acabando e vencidos", title: "Estoque", text: "Alertas de estoque baixo, vencido e a vencer antes que falte." },
+  { name: "agenda", alt: "Agenda do mês com consultas coloridas por status", title: "Agenda", text: "Veja o mês inteiro, os feriados e os dias de plantão de relance." },
+  { name: "consulta", alt: "Painel lateral com os detalhes de uma consulta", title: "Consulta ao lado", text: "Confirme, remarque ou inicie o atendimento sem sair da agenda." },
+  { name: "painel", alt: "Painel do administrador com gráficos", title: "Painel", text: "Os números da clínica nos últimos 30 dias, sem planilha." },
+  { name: "estoque", alt: "Estoque com alertas de produtos acabando e vencidos", title: "Estoque", text: "Alertas de estoque baixo, vencido e a vencer antes que falte." },
 ];
 
 const highlights = [
   { icon: BellRing, text: "Alertas de estoque e validade na tela inicial" },
   { icon: Clock, text: "Horário de funcionamento e feriados direto na agenda" },
   { icon: Building2, text: "Várias clínicas no mesmo sistema, cada uma com seus dados" },
+  { icon: PawPrint, text: "Portal do tutor: histórico do pet e agendamento online" },
 ];
 
 export default async function Home() {
@@ -54,6 +57,7 @@ export default async function Home() {
             <a href="#recursos" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:text-slate-900 sm:block">Recursos</a>
             <a href="#telas" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:text-slate-900 sm:block">Telas</a>
             {demo && <a href="#demo" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:text-slate-900 sm:block">Demonstração</a>}
+            <ThemeToggle />
             <Link href="/entrar" className={buttonClasses("primary", "md", "ml-2")}>Entrar</Link>
           </nav>
         </div>
@@ -87,14 +91,7 @@ export default async function Home() {
           </div>
           <div className="mx-auto max-w-5xl px-6 pb-20">
             <div className="overflow-hidden rounded-2xl bg-white p-1.5 shadow-2xl ring-1 shadow-teal-900/10 ring-slate-200">
-              <Image
-                src="/telas/agenda.webp"
-                alt="Agenda do Vet Clin mostrando o mês com consultas coloridas"
-                width={1400}
-                height={1000}
-                priority
-                className="rounded-xl"
-              />
+              <ScreenImage name="agenda" alt="Agenda do Vet Clin mostrando o mês com consultas coloridas" main className="rounded-xl" />
             </div>
           </div>
         </section>
@@ -133,9 +130,9 @@ export default async function Home() {
             <h2 className="text-center text-3xl font-bold tracking-tight text-slate-900">Por dentro do sistema</h2>
             <div className="mt-12 grid gap-10 md:grid-cols-2">
               {screens.map((screen) => (
-                <figure key={screen.src} className="space-y-4">
+                <figure key={screen.name} className="space-y-4">
                   <div className="overflow-hidden rounded-2xl bg-white p-1 shadow-lg ring-1 ring-slate-200">
-                    <Image src={screen.src} alt={screen.alt} width={1400} height={1000} className="aspect-[7/5] rounded-xl object-cover object-top" />
+                    <ScreenImage name={screen.name} alt={screen.alt} className="aspect-[7/5] rounded-xl object-cover object-top" />
                   </div>
                   <figcaption>
                     <p className="font-semibold text-slate-900">{screen.title}</p>

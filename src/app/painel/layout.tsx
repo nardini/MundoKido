@@ -19,7 +19,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         roleLabel={ROLE_LABELS[user.role]}
         signOut={signOut}
       />
-      <main className="min-w-0 flex-1 p-6 md:p-10">{children}</main>
+      <main className="min-w-0 flex-1 p-6 md:p-10 print:p-0">{children}</main>
     </div>
   );
 }

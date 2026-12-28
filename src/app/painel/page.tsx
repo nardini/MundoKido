@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Building2, CalendarDays, PawPrint, Stethoscope, UserCog, Users } from "lucide-react";
+import { AlertTriangle, Building2, CalendarDays, PawPrint, Stethoscope, Syringe, UserCog, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { dayRange, formatTime, todayIn } from "@/lib/dates";
 import { STATUS_LABELS, STATUS_STYLES } from "@/lib/labels";
 import { stockAlerts, stockSummary } from "@/lib/stock";
+import { dueBoosters } from "@/lib/vaccines";
 import { AdminPanel } from "./admin-panel";
 import { Badge } from "@/components/ui/card";
 import { requireUser } from "@/lib/session";
@@ -30,6 +31,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/painel
   }[] = [];
   let tz: string | undefined;
   let alerts: ReturnType<typeof stockAlerts> | null = null;
+  let boosters: { overdue: number; week: number } | null = null;
 
   if (user.role === "ADMIN_SISTEMA") {
     const [clinics, activeClinics, users] = await Promise.all([
@@ -71,7 +73,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/painel
       select: { id: true, startsAt: true, status: true, reason: true, pet: { select: { name: true } }, vet: { select: { name: true } } },
     });
     tz = user.timezone;
-    alerts = stockAlerts(await stockSummary(user.clinicId));
+    const [summary, due] = await Promise.all([stockSummary(user.clinicId), dueBoosters(user.clinicId, user.timezone, 7)]);
+    alerts = stockAlerts(summary);
+    boosters = { overdue: due.filter((b) => b.days < 0).length, week: due.filter((b) => b.days >= 0).length };
   }
 
   return (
@@ -110,6 +114,24 @@ export default async function DashboardPage({ searchParams }: PageProps<"/painel
             {alerts.expiring.length > 0 && <li>Vencendo em breve: {alerts.expiring.map((i) => i.name).join(", ")}</li>}
             {alerts.expired.length > 0 && <li>Com lote vencido: {alerts.expired.map((i) => i.name).join(", ")}</li>}
           </ul>
+        </Card>
+      )}
+      {boosters && (boosters.overdue > 0 || boosters.week > 0) && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 bg-sky-50/60 ring-sky-200">
+          <p className="flex items-center gap-2 text-sm text-sky-900">
+            <Syringe className="size-5" aria-hidden />
+            <span>
+              <strong>Reforços de vacina:</strong>{" "}
+              {[
+                boosters.overdue > 0 && `${boosters.overdue} ${boosters.overdue === 1 ? "atrasado" : "atrasados"}`,
+                boosters.week > 0 && `${boosters.week} nos próximos 7 dias`,
+              ]
+                .filter(Boolean)
+                .join(" e ")}
+              .
+            </span>
+          </p>
+          <Link href="/painel/vacinas" className="text-sm font-medium text-teal-700 hover:underline">Ver lista para ligar</Link>
         </Card>
       )}
       {user.role !== "ADMIN_SISTEMA" && (

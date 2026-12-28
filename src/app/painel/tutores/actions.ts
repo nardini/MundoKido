@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { formatCpf, formatPhone, isValidCpf, onlyDigits } from "@/lib/documents";
 import type { FormState } from "@/lib/form-state";
-import { formFields, optionalDecimal, optionalText } from "@/lib/forms";
+import { ADDRESS_FIELDS, addressShape, composeAddress, formFields, optionalDecimal, optionalText } from "@/lib/forms";
 import { SEXES, SPECIES } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 
@@ -23,7 +24,7 @@ const tutorSchema = z.object({
   cpf: optionalText
     .refine((v) => !v || isValidCpf(v), "CPF inválido. Confira os números.")
     .transform((v) => (v ? formatCpf(v) : null)),
-  address: optionalText,
+  ...addressShape,
   notes: optionalText,
 });
 
@@ -57,7 +58,7 @@ async function findDuplicateTutor(
   return null;
 }
 
-const TUTOR_FIELDS = ["name", "phone", "email", "cpf", "address", "notes"];
+const TUTOR_FIELDS = ["name", "phone", "email", "cpf", ...ADDRESS_FIELDS, "notes"];
 
 /** Cria (tutorId null) ou atualiza um tutor da clínica de quem está logado. */
 export async function saveTutor(tutorId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -68,15 +69,25 @@ export async function saveTutor(tutorId: string | null, _prev: FormState, formDa
 
   const duplicate = await findDuplicateTutor(user.clinicId, tutorId, parsed.data);
   if (duplicate) return { error: duplicate, fields };
+  const data = { ...parsed.data, address: composeAddress(parsed.data) };
 
   if (tutorId) {
-    const { count } = await db.tutor.updateMany({ where: { id: tutorId, clinicId: user.clinicId }, data: parsed.data });
-    if (!count) return { error: "Tutor não encontrado." };
+    const before = await db.tutor.findFirst({ where: { id: tutorId, clinicId: user.clinicId } });
+    if (!before) return { error: "Tutor não encontrado." };
+    await db.tutor.update({ where: { id: before.id }, data });
+    await audit(user, {
+      action: "EDITAR",
+      entity: "tutor",
+      entityId: before.id,
+      summary: `Editou o tutor ${parsed.data.name}`,
+      changes: diffChanges(before, data),
+    });
     revalidatePath(`/painel/tutores/${tutorId}`);
     return { success: "Dados do tutor salvos.", fields };
   }
 
-  const tutor = await db.tutor.create({ data: { ...parsed.data, clinicId: user.clinicId } });
+  const tutor = await db.tutor.create({ data: { ...data, clinicId: user.clinicId } });
+  await audit(user, { action: "CRIAR", entity: "tutor", entityId: tutor.id, summary: `Cadastrou o tutor ${tutor.name}` });
   redirect(`/painel/tutores/${tutor.id}?novo=1`);
 }
 
@@ -131,16 +142,22 @@ export async function savePet(
   if (samePet) return { error: `Este tutor já tem um pet chamado ${samePet.name}.`, fields };
 
   if (target.petId) {
-    const { count } = await db.pet.updateMany({
-      where: { id: target.petId, clinicId: user.clinicId },
-      data: parsed.data,
+    const before = await db.pet.findFirst({ where: { id: target.petId, clinicId: user.clinicId } });
+    if (!before) return { error: "Pet não encontrado." };
+    await db.pet.update({ where: { id: before.id }, data: parsed.data });
+    await audit(user, {
+      action: "EDITAR",
+      entity: "pet",
+      entityId: before.id,
+      summary: `Editou o pet ${parsed.data.name}`,
+      changes: diffChanges(before, parsed.data),
     });
-    if (!count) return { error: "Pet não encontrado." };
     revalidatePath(`/painel/pets/${target.petId}`);
     return { success: "Dados do pet salvos.", fields };
   }
 
-  await db.pet.create({ data: { ...parsed.data, tutorId: tutor.id, clinicId: user.clinicId } });
+  const pet = await db.pet.create({ data: { ...parsed.data, tutorId: tutor.id, clinicId: user.clinicId } });
+  await audit(user, { action: "CRIAR", entity: "pet", entityId: pet.id, summary: `Cadastrou o pet ${pet.name}` });
   revalidatePath(`/painel/tutores/${tutor.id}`);
   return { success: `${parsed.data.name} foi cadastrado(a).` };
 }
@@ -152,6 +169,13 @@ export async function togglePetActive(formData: FormData) {
   const pet = await db.pet.findFirst({ where: { id: petId, clinicId: user.clinicId } });
   if (!pet) return;
   await db.pet.update({ where: { id: pet.id }, data: { active: !pet.active } });
+  await audit(user, {
+    action: "STATUS",
+    entity: "pet",
+    entityId: pet.id,
+    summary: pet.active ? `Marcou o pet ${pet.name} como inativo` : `Reativou o pet ${pet.name}`,
+    changes: diffChanges(pet, { active: !pet.active }),
+  });
   revalidatePath(`/painel/pets/${pet.id}`);
   revalidatePath(`/painel/tutores/${pet.tutorId}`);
 }

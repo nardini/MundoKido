@@ -39,6 +39,8 @@ async function main() {
   const accounts = [
     { name: "Sofia Sistema", email: "sistema@vetclin.dev", role: "ADMIN_SISTEMA" as const, clinicId: null },
     ...people.map((person) => ({ ...person, clinicId: clinic.id })),
+    // Conta do portal do tutor: não pertence a nenhuma clínica, fica ligada à ficha da Mariana.
+    { name: "Mariana Souza", email: "tutor@vetclin.dev", role: "TUTOR" as const, clinicId: null },
   ];
 
   for (const person of accounts) {
@@ -54,11 +56,13 @@ async function main() {
   }
 
   await seedClinicData(clinic.id);
+  await linkDemoTutor(clinic.id);
   await seedStock(clinic.id);
   await seedHistory(clinic.id);
   await seedExtras(clinic.id);
   await refreshDemoClinic(db);
   await seedFinance(db, clinic.id);
+  await seedVaccines(clinic.id);
 
   console.log(`Clínica demo pronta. Logins: ${accounts.map((p) => p.email).join(", ")} (senha: ${DEMO_PASSWORD})`);
 }
@@ -148,6 +152,15 @@ async function seedClinicData(clinicId: string) {
       { clinicId, petId: pets[0].id, vetId: vet.id, createdById: reception.id, startsAt: at("14:00", 1), reason: "Retorno" },
     ],
   });
+}
+
+/** Liga a conta tutor@vetclin.dev à ficha da Mariana, para a demonstração do portal do tutor. */
+async function linkDemoTutor(clinicId: string) {
+  const account = await db.user.findUniqueOrThrow({ where: { email: "tutor@vetclin.dev" } });
+  const tutor = await db.tutor.findFirst({ where: { clinicId, email: "mariana@exemplo.com" } });
+  if (!tutor) return;
+  await db.tutor.updateMany({ where: { clinicId, portalUserId: account.id, id: { not: tutor.id } }, data: { portalUserId: null } });
+  await db.tutor.update({ where: { id: tutor.id }, data: { portalUserId: account.id } });
 }
 
 /** Estoque de exemplo (só se a clínica demo ainda não tiver nenhum lote). */
@@ -285,6 +298,61 @@ async function seedHistory(clinicId: string) {
     }
   }
   await db.appointment.createMany({ data });
+}
+
+/** Carteira de vacinação de exemplo, com um reforço atrasado e outro chegando (só se ainda não houver doses de outra clínica). */
+async function seedVaccines(clinicId: string) {
+  if (await db.vaccination.count({ where: { clinicId, external: true } })) return;
+  const vet = await db.user.findUniqueOrThrow({ where: { email: "vet@vetclin.dev" } });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const day = (offset: number) => {
+    const date = new Date(`${today}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date;
+  };
+
+  // Vacinas do catálogo com reforço anual.
+  await db.medication.updateMany({ where: { clinicId, category: "VACINA", boosterDays: null }, data: { boosterDays: 365 } });
+  const v10 = await db.medication.findFirst({ where: { clinicId, name: "Vacina V10" } });
+  const rabies = await db.medication.findFirst({ where: { clinicId, name: "Vacina antirrábica" } });
+
+  // Vacinas aplicadas nos atendimentos do seed entram na carteira (no banco que já existia, a migração fez isso).
+  const missing = await db.medicationAdministration.findMany({
+    where: { clinicId, medication: { category: "VACINA" }, vaccination: null },
+    include: { medication: true, record: true },
+  });
+  for (const a of missing) {
+    const appliedAt = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(a.record.date)}T00:00:00Z`);
+    await db.vaccination.create({
+      data: { clinicId, petId: a.record.petId, medicationId: a.medicationId, name: a.medication.name, appliedAt, vetId: a.record.vetId, administrationId: a.id, createdById: a.record.vetId },
+    });
+  }
+
+  // Doses vindas de atendimentos ganham o reforço de 1 ano.
+  const fromRecords = await db.vaccination.findMany({ where: { clinicId, nextDoseAt: null, administrationId: { not: null } } });
+  for (const dose of fromRecords) {
+    const next = new Date(dose.appliedAt);
+    next.setUTCDate(next.getUTCDate() + 365);
+    await db.vaccination.update({ where: { id: dose.id }, data: { nextDoseAt: next } });
+  }
+
+  const pet = (name: string) => db.pet.findFirst({ where: { clinicId, name }, select: { id: true } });
+  const [thor, mia, pacoca] = await Promise.all([pet("Thor"), pet("Mia"), pet("Paçoca")]);
+  const data = [];
+  if (thor && v10) {
+    // Dose do ano passado: o reforço já foi aplicado no atendimento de ontem.
+    data.push({ clinicId, petId: thor.id, medicationId: v10.id, name: v10.name, appliedAt: day(-366), nextDoseAt: day(-1), lot: "V10-4120", vetId: vet.id });
+  }
+  if (mia) {
+    data.push({ clinicId, petId: mia.id, name: "Vacina V4 felina", appliedAt: day(-377), nextDoseAt: day(-12), external: true, externalPlace: "Clínica anterior da tutora", manufacturer: "Exemplo Saúde Animal" });
+  }
+  if (pacoca && v10 && rabies) {
+    data.push(
+      { clinicId, petId: pacoca.id, medicationId: v10.id, name: v10.name, appliedAt: day(-355), nextDoseAt: day(10), lot: "V10-4120", vetId: vet.id },
+      { clinicId, petId: pacoca.id, medicationId: rabies.id, name: rabies.name, appliedAt: day(-300), nextDoseAt: day(65), external: true, externalPlace: "Campanha municipal de vacinação" },
+    );
+  }
+  if (data.length) await db.vaccination.createMany({ data: data.map((d) => ({ ...d, createdById: vet.id })) });
 }
 
 main()

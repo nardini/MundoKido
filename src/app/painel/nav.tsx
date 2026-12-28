@@ -15,12 +15,17 @@ import {
   PawPrint,
   Pill,
   Stethoscope,
+  Syringe,
   UserCog,
   Wallet,
   Receipt,
   Tags,
   Banknote,
   Landmark,
+  History,
+  FileMinus,
+  ChartNoAxesColumn,
+  ChartColumn,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CLINIC_ROLES, type Role } from "@/lib/roles";
@@ -48,7 +53,10 @@ const items: Item[] = [
     label: "Agenda",
     icon: CalendarDays,
     roles: CLINIC,
-    children: [{ href: "/painel/horarios", label: "Horários", icon: Clock, roles: ["ADMIN_CLINICA"] }],
+    children: [
+      { href: "/painel/vacinas", label: "Reforços de vacina", icon: Syringe },
+      { href: "/painel/horarios", label: "Horários", icon: Clock, roles: ["ADMIN_CLINICA"] },
+    ],
   },
   {
     label: "Cadastros",
@@ -78,11 +86,15 @@ const items: Item[] = [
     roles: ["ADMIN_CLINICA", "RECEPCAO"],
     children: [
       { href: "/painel/financeiro", label: "Cobranças", icon: Receipt, exact: true, also: ["/painel/financeiro/cobrancas"] },
+      { href: "/painel/financeiro/despesas", label: "Contas a pagar", icon: FileMinus, roles: ["ADMIN_CLINICA"] },
+      { href: "/painel/financeiro/caixa", label: "Fluxo de caixa", icon: ChartNoAxesColumn, roles: ["ADMIN_CLINICA"] },
       { href: "/painel/financeiro/servicos", label: "Serviços e preços", icon: Tags, roles: ["ADMIN_CLINICA"] },
       { href: "/painel/financeiro/folha", label: "Folha", icon: Banknote, roles: ["ADMIN_CLINICA"] },
       { href: "/painel/financeiro/fiscal", label: "Dados fiscais", icon: Landmark, roles: ["ADMIN_CLINICA"] },
     ],
   },
+  { href: "/painel/auditoria", label: "Auditoria", icon: History, roles: ["ADMIN_SISTEMA", "ADMIN_CLINICA"] },
+  { href: "/painel/relatorios", label: "Relatórios", icon: ChartColumn, roles: ["ADMIN_CLINICA"] },
 ];
 
 function visible(list: Item[], role: Role): Item[] {

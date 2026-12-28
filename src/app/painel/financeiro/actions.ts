@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { isDateInput, localToUtc, todayIn } from "@/lib/dates";
 import { nextChargeNumber, nextReceiptNumber, recalcCharge, splitAmount } from "@/lib/finance";
-import { METHODS, round2 } from "@/lib/finance-labels";
+import { formatMoney, METHOD_LABELS, METHODS, round2 } from "@/lib/finance-labels";
 import type { FormState } from "@/lib/form-state";
 import { formFields, optionalDecimal, optionalMoney, optionalText, requiredMoney } from "@/lib/forms";
 import { requireClinicUser } from "@/lib/session";
@@ -21,7 +22,10 @@ function refresh(chargeId: string, tutorId?: string) {
 }
 
 async function findCharge(clinicId: string, chargeId: string) {
-  return db.charge.findFirst({ where: { id: chargeId, clinicId }, select: { id: true, status: true, tutorId: true, total: true, paid: true } });
+  return db.charge.findFirst({
+    where: { id: chargeId, clinicId },
+    select: { id: true, number: true, status: true, tutorId: true, total: true, paid: true, discount: true, invoiceNumber: true, invoiceDate: true },
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -50,6 +54,7 @@ export async function createCharge(_prev: FormState, formData: FormData): Promis
   }
 
   let chargeId = "";
+  let chargeNumber = 0;
   for (let attempt = 0; attempt < 3 && !chargeId; attempt++) {
     try {
       const charge = await db.$transaction(async (tx) =>
@@ -65,11 +70,13 @@ export async function createCharge(_prev: FormState, formData: FormData): Promis
         }),
       );
       chargeId = charge.id;
+      chargeNumber = charge.number;
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
     }
   }
   if (!chargeId) return { error: "Não foi possível criar a cobrança. Tente de novo.", fields };
+  await audit(user, { action: "CRIAR", entity: "cobranca", entityId: chargeId, summary: `Criou a cobrança nº ${chargeNumber}` });
   revalidatePath("/painel/financeiro");
   redirect(`/painel/financeiro/cobrancas/${chargeId}`);
 }
@@ -114,6 +121,12 @@ export async function addChargeItem(chargeId: string, _prev: FormState, formData
     await tx.chargeItem.create({ data: { ...item, chargeId, total: round2(quantity * Number(item.unitPrice)) } });
     await recalcCharge(tx, chargeId);
   });
+  await audit(user, {
+    action: "EDITAR",
+    entity: "cobranca",
+    entityId: chargeId,
+    summary: `Adicionou à cobrança nº ${charge.number}: ${quantity} × ${item.description} (${formatMoney(Number(item.unitPrice))})`,
+  });
   refresh(chargeId, charge.tutorId);
   return { success: "Item adicionado." };
 }
@@ -124,12 +137,18 @@ export async function removeChargeItem(formData: FormData) {
   const item = await db.chargeItem.findFirst({
     // Depois do primeiro recebimento os itens ficam travados (o admin estorna se precisar corrigir).
     where: { id: itemId, charge: { clinicId: user.clinicId, status: { not: "CANCELADA" }, paid: 0 } },
-    select: { chargeId: true, charge: { select: { tutorId: true } } },
+    select: { chargeId: true, description: true, total: true, charge: { select: { tutorId: true, number: true } } },
   });
   if (!item) return;
   await db.$transaction(async (tx) => {
     await tx.chargeItem.delete({ where: { id: itemId } });
     await recalcCharge(tx, item.chargeId);
+  });
+  await audit(user, {
+    action: "EDITAR",
+    entity: "cobranca",
+    entityId: item.chargeId,
+    summary: `Removeu da cobrança nº ${item.charge.number}: ${item.description} (${formatMoney(item.total)})`,
   });
   refresh(item.chargeId, item.charge.tutorId);
 }
@@ -149,6 +168,13 @@ export async function setChargeDiscount(chargeId: string, _prev: FormState, form
     await tx.charge.update({ where: { id: chargeId }, data: { discount: parsed.data ?? 0 } });
     await recalcCharge(tx, chargeId);
   });
+  await audit(user, {
+    action: "EDITAR",
+    entity: "cobranca",
+    entityId: chargeId,
+    summary: `Mudou o desconto da cobrança nº ${charge.number}`,
+    changes: diffChanges(charge, { discount: parsed.data ?? 0 }),
+  });
   refresh(chargeId, charge.tutorId);
   return { success: "Desconto atualizado." };
 }
@@ -162,6 +188,13 @@ export async function cancelCharge(chargeId: string, _prev: FormState, formData:
   if (!charge) return { error: "Cobrança não encontrada." };
   if (Number(charge.paid) > 0) return { error: "Estorne os recebimentos antes de cancelar a cobrança." };
   await db.charge.update({ where: { id: chargeId }, data: { status: "CANCELADA", cancelReason: reason } });
+  await audit(user, {
+    action: "STATUS",
+    entity: "cobranca",
+    entityId: chargeId,
+    summary: `Cancelou a cobrança nº ${charge.number}: ${reason}`,
+    changes: diffChanges(charge, { status: "CANCELADA" }),
+  });
   refresh(chargeId, charge.tutorId);
   return { success: "Cobrança cancelada." };
 }
@@ -178,12 +211,17 @@ export async function setInvoice(chargeId: string, _prev: FormState, formData: F
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
   const charge = await findCharge(user.clinicId, chargeId);
   if (!charge) return { error: "Cobrança não encontrada.", fields };
-  await db.charge.update({
-    where: { id: chargeId },
-    data: {
-      invoiceNumber: parsed.data.invoiceNumber,
-      invoiceDate: parsed.data.invoiceDate ? new Date(`${parsed.data.invoiceDate}T00:00:00Z`) : null,
-    },
+  const invoice = {
+    invoiceNumber: parsed.data.invoiceNumber,
+    invoiceDate: parsed.data.invoiceDate ? new Date(`${parsed.data.invoiceDate}T00:00:00Z`) : null,
+  };
+  await db.charge.update({ where: { id: chargeId }, data: invoice });
+  await audit(user, {
+    action: "EDITAR",
+    entity: "cobranca",
+    entityId: chargeId,
+    summary: `Registrou a nota fiscal da cobrança nº ${charge.number}`,
+    changes: diffChanges(charge, invoice),
   });
   refresh(chargeId);
   return { success: "Nota fiscal registrada.", fields };
@@ -227,6 +265,12 @@ export async function setInstallmentPlan(chargeId: string, _prev: FormState, for
     ];
     await tx.chargeInstallment.createMany({ data: rows });
   });
+  await audit(user, {
+    action: "EDITAR",
+    entity: "cobranca",
+    entityId: chargeId,
+    summary: `Combinou fiado da cobrança nº ${charge.number} em ${parsed.data.count}× (saldo de ${formatMoney(balance)})`,
+  });
   refresh(chargeId, charge.tutorId);
   return { success: `Fiado combinado em ${parsed.data.count} ${parsed.data.count === 1 ? "parcela" : "parcelas"}.` };
 }
@@ -236,7 +280,10 @@ export async function clearInstallmentPlan(formData: FormData) {
   const chargeId = String(formData.get("chargeId") ?? "");
   const charge = await findCharge(user.clinicId, chargeId);
   if (!charge) return;
-  await db.chargeInstallment.deleteMany({ where: { chargeId } });
+  const { count } = await db.chargeInstallment.deleteMany({ where: { chargeId } });
+  if (count) {
+    await audit(user, { action: "EDITAR", entity: "cobranca", entityId: chargeId, summary: `Desfez o fiado da cobrança nº ${charge.number}` });
+  }
   refresh(chargeId, charge.tutorId);
 }
 
@@ -279,6 +326,7 @@ export async function receivePayment(chargeId: string, _prev: FormState, formDat
   if (amount > balance) return { error: `O valor passa do saldo em aberto (${balance.toFixed(2).replace(".", ",")}).`, fields };
 
   let paymentId = "";
+  let receiptNumber = 0;
   for (let attempt = 0; attempt < 3 && !paymentId; attempt++) {
     try {
       const payment = await db.$transaction(async (tx) => {
@@ -299,11 +347,18 @@ export async function receivePayment(chargeId: string, _prev: FormState, formDat
         return created;
       });
       paymentId = payment.id;
+      receiptNumber = payment.receiptNumber;
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
     }
   }
   if (!paymentId) return { error: "Não foi possível registrar. Tente de novo.", fields };
+  await audit(user, {
+    action: "CRIAR",
+    entity: "recebimento",
+    entityId: chargeId,
+    summary: `Recebeu ${formatMoney(amount)} (${METHOD_LABELS[method]}) da cobrança nº ${charge.number}, recibo nº ${receiptNumber}`,
+  });
   refresh(chargeId, charge.tutorId);
   redirect(`/painel/financeiro/cobrancas/${chargeId}?recibo=${paymentId}`);
 }
@@ -315,12 +370,18 @@ export async function reversePayment(paymentId: string, _prev: FormState, formDa
   if (reason.length < 3) return { error: "Informe o motivo do estorno." };
   const payment = await db.payment.findFirst({
     where: { id: paymentId, clinicId: user.clinicId, reversedAt: null },
-    select: { chargeId: true, charge: { select: { tutorId: true } } },
+    select: { chargeId: true, amount: true, receiptNumber: true, charge: { select: { tutorId: true, number: true } } },
   });
   if (!payment) return { error: "Recebimento não encontrado ou já estornado." };
   await db.$transaction(async (tx) => {
     await tx.payment.update({ where: { id: paymentId }, data: { reversedAt: new Date(), reversedById: user.id, reverseReason: reason } });
     await recalcCharge(tx, payment.chargeId);
+  });
+  await audit(user, {
+    action: "STATUS",
+    entity: "recebimento",
+    entityId: payment.chargeId,
+    summary: `Estornou o recibo nº ${payment.receiptNumber} (${formatMoney(payment.amount)}) da cobrança nº ${payment.charge.number}: ${reason}`,
   });
   refresh(payment.chargeId, payment.charge.tutorId);
   return { success: "Recebimento estornado." };
@@ -328,9 +389,13 @@ export async function reversePayment(paymentId: string, _prev: FormState, formDa
 
 export async function registerReceiptPrint(paymentId: string) {
   const user = await requireClinicUser([...FINANCE]);
-  const payment = await db.payment.findFirst({ where: { id: paymentId, clinicId: user.clinicId }, select: { id: true, chargeId: true } });
+  const payment = await db.payment.findFirst({
+    where: { id: paymentId, clinicId: user.clinicId },
+    select: { id: true, chargeId: true, receiptNumber: true },
+  });
   if (!payment) return { ok: false as const };
   await db.receiptPrint.create({ data: { paymentId: payment.id, printedById: user.id } });
+  await audit(user, { action: "IMPRIMIR", entity: "recebimento", entityId: payment.chargeId, summary: `Imprimiu o recibo nº ${payment.receiptNumber}` });
   revalidatePath(`/painel/financeiro/cobrancas/${payment.chargeId}`);
   return { ok: true as const };
 }

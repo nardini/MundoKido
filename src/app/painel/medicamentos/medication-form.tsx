@@ -59,6 +59,11 @@ export function MedicationForm({
         <Field label="Preço de venda por unidade (R$)" htmlFor="salePrice">
           <Input id="salePrice" name="salePrice" inputMode="decimal" defaultValue={v.salePrice} placeholder="Ex.: 4,50" />
         </Field>
+        {category === "VACINA" && (
+          <Field label="Reforço a cada (dias)" htmlFor="boosterDays">
+            <Input id="boosterDays" name="boosterDays" inputMode="numeric" defaultValue={v.boosterDays} placeholder="Ex.: 365 (anual), 21 (filhote)" />
+          </Field>
+        )}
         {category === "MEDICAMENTO" && (
           <div className="sm:col-span-3">
             <Field label="Similares" htmlFor="similars">
