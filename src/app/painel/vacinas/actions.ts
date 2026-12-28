@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { isDateInput, todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
@@ -56,7 +57,7 @@ export async function saveVaccination(
   const external = formData.get("external") === "on";
   const canTreat = user.role === "ADMIN_CLINICA" || user.role === "VETERINARIO";
 
-  const pet = await db.pet.findFirst({ where: { id: context.petId, clinicId: user.clinicId }, select: { id: true } });
+  const pet = await db.pet.findFirst({ where: { id: context.petId, clinicId: user.clinicId }, select: { id: true, name: true } });
   if (!pet) return { error: "Pet não encontrado.", fields };
 
   const existing = context.vaccinationId
@@ -71,14 +72,19 @@ export async function saveVaccination(
   // Dose vinda de um atendimento: produto, data e veterinário ficam como no prontuário.
   if (existing?.administrationId) {
     if (!canTreat) return { error: "Só o veterinário ou o admin alteram doses aplicadas em atendimento.", fields };
-    await db.vaccination.update({
-      where: { id: existing.id },
-      data: {
-        nextDoseAt: data.nextDoseAt ? dateOnly(data.nextDoseAt) : null,
-        lot: data.lot,
-        manufacturer: data.manufacturer,
-        notes: data.notes,
-      },
+    const editable = {
+      nextDoseAt: data.nextDoseAt ? dateOnly(data.nextDoseAt) : null,
+      lot: data.lot,
+      manufacturer: data.manufacturer,
+      notes: data.notes,
+    };
+    await db.vaccination.update({ where: { id: existing.id }, data: editable });
+    await audit(user, {
+      action: "EDITAR",
+      entity: "vacina",
+      entityId: existing.id,
+      summary: `Editou a vacina ${existing.name} de ${pet.name}`,
+      changes: diffChanges(existing, editable),
     });
     revalidate(pet.id);
     return { success: "Registro atualizado.", fields };
@@ -125,10 +131,25 @@ export async function saveVaccination(
 
   if (existing) {
     await db.vaccination.update({ where: { id: existing.id }, data: values });
+    // O produto do catálogo é um id: a troca já aparece no nome da vacina.
+    const visible = Object.keys(values).filter((field) => field !== "medicationId");
+    await audit(user, {
+      action: "EDITAR",
+      entity: "vacina",
+      entityId: existing.id,
+      summary: `Editou a vacina ${name} de ${pet.name}`,
+      changes: diffChanges(existing, values, visible),
+    });
     revalidate(pet.id);
     return { success: "Registro atualizado.", fields };
   }
-  await db.vaccination.create({ data: { ...values, clinicId: user.clinicId, petId: pet.id, createdById: user.id } });
+  const dose = await db.vaccination.create({ data: { ...values, clinicId: user.clinicId, petId: pet.id, createdById: user.id } });
+  await audit(user, {
+    action: "CRIAR",
+    entity: "vacina",
+    entityId: dose.id,
+    summary: `Registrou a vacina ${name} na carteira de ${pet.name}${external ? " (outra clínica)" : ""}`,
+  });
   revalidate(pet.id);
   return { success: `${name} foi adicionada à carteira.` };
 }
@@ -137,9 +158,11 @@ export async function saveVaccination(
 export async function deleteVaccination(formData: FormData) {
   const user = await requireClinicUser(["ADMIN_CLINICA", "VETERINARIO"]);
   const id = z.string().min(1).parse(formData.get("vaccinationId"));
-  const dose = await db.vaccination.findFirst({ where: { id, clinicId: user.clinicId }, select: { id: true, petId: true, administrationId: true } });
+  const dose = await db.vaccination.findFirst({ where: { id, clinicId: user.clinicId }, select: { id: true, name: true, petId: true, administrationId: true, pet: { select: { name: true } } } });
   if (!dose || dose.administrationId) return;
   await db.vaccination.delete({ where: { id: dose.id } });
+  // Sem entityId: a página da dose não existe mais.
+  await audit(user, { action: "EXCLUIR", entity: "vacina", summary: `Apagou a vacina ${dose.name} da carteira de ${dose.pet.name}` });
   revalidate(dose.petId);
   redirect(`/painel/pets/${dose.petId}#vacinas`);
 }

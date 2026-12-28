@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { MAX_UPCOMING_ONLINE_PER_PET, ONLINE_SLOT_MIN, getAvailableSlots } from "@/lib/booking";
-import { isDateInput } from "@/lib/dates";
+import { formatDateTime, isDateInput } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
 import { formFields } from "@/lib/forms";
-import { PORTAL_CLINIC_COOKIE, requirePortalLink, requirePortalUser } from "@/lib/portal";
+import { PORTAL_CLINIC_COOKIE, portalActor, requirePortalLink, requirePortalUser } from "@/lib/portal";
 
 /** Troca a clínica mostrada no portal (para quem é cliente de mais de uma). */
 export async function switchClinic(formData: FormData) {
@@ -92,8 +93,8 @@ export async function bookOnline(_prev: FormState, formData: FormData): Promise<
         select: { startsAt: true, durationMin: true },
         orderBy: { startsAt: "desc" },
       });
-      if (clash && clash.startsAt.getTime() + clash.durationMin * 60_000 > startsAt.getTime()) return false;
-      await tx.appointment.create({
+      if (clash && clash.startsAt.getTime() + clash.durationMin * 60_000 > startsAt.getTime()) return null;
+      return tx.appointment.create({
         data: {
           clinicId: link.clinicId,
           petId: pet.id,
@@ -105,10 +106,16 @@ export async function bookOnline(_prev: FormState, formData: FormData): Promise<
           notes: data.notes || null,
           source: "PORTAL",
         },
+        select: { id: true, vet: { select: { name: true } } },
       });
-      return true;
     });
     if (created) {
+      await audit(portalActor(user), {
+        action: "CRIAR",
+        entity: "consulta",
+        entityId: created.id,
+        summary: `Marcou pelo portal a consulta de ${pet.name} com ${created.vet.name} em ${formatDateTime(startsAt, link.timezone)}`,
+      });
       revalidatePath("/portal");
       revalidatePath("/painel/agenda");
       redirect("/portal?marcada=1");
@@ -129,7 +136,7 @@ export async function cancelOnline(formData: FormData) {
       pet: { tutorId: link.tutorId },
       status: { in: ["AGENDADA", "CONFIRMADA"] },
     },
-    select: { id: true, startsAt: true, notes: true },
+    select: { id: true, startsAt: true, notes: true, status: true, pet: { select: { name: true } } },
   });
   if (!appointment) redirect("/portal?erro=consulta");
   if (appointment.startsAt.getTime() < Date.now() + link.bookingLeadHours * 3_600_000) redirect("/portal?erro=prazo");
@@ -138,6 +145,13 @@ export async function cancelOnline(formData: FormData) {
   await db.appointment.update({
     where: { id: appointment.id },
     data: { status: "CANCELADA", notes: appointment.notes ? `${appointment.notes}\n${note}` : note },
+  });
+  await audit(portalActor(user), {
+    action: "STATUS",
+    entity: "consulta",
+    entityId: appointment.id,
+    summary: `Desmarcou pelo portal a consulta de ${appointment.pet.name} (${formatDateTime(appointment.startsAt, link.timezone)})`,
+    changes: diffChanges(appointment, { status: "CANCELADA" }),
   });
   revalidatePath("/portal");
   revalidatePath("/painel/agenda");

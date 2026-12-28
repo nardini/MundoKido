@@ -20,6 +20,9 @@ export const AUDIT_ENTITIES = {
   servico: "Serviço",
   fiscal: "Dados fiscais",
   folha: "Folha",
+  conta: "Conta a pagar",
+  vacina: "Vacina",
+  portal: "Portal do tutor",
 } as const;
 
 export type AuditEntity = keyof typeof AUDIT_ENTITIES;
@@ -53,6 +56,7 @@ export function auditEntityHref(entity: string, entityId: string | null): string
   if (!entityId) return null;
   switch (entity) {
     case "tutor":
+    case "portal": // o item é a ficha do tutor
       return `/painel/tutores/${entityId}`;
     case "pet":
       return `/painel/pets/${entityId}`;
@@ -63,6 +67,8 @@ export function auditEntityHref(entity: string, entityId: string | null): string
     case "produto":
     case "estoque":
       return `/painel/estoque/${entityId}`;
+    case "vacina":
+      return `/painel/vacinas/${entityId}`;
     case "usuario":
       return `/painel/usuarios/${entityId}`;
     case "cobranca":

@@ -97,6 +97,11 @@ export async function requirePortalLink(): Promise<PortalUser & { current: Porta
   return user as PortalUser & { current: PortalLink };
 }
 
+/** Quem fez a ação, para o log de auditoria: a conta de tutor não tem clínica, então vale a escolhida no portal. */
+export function portalActor(user: { id: string; name: string; current: { clinicId: string } }) {
+  return { id: user.id, name: user.name, role: "TUTOR" as const, clinicId: user.current.clinicId };
+}
+
 /** Gera o código de um convite. O banco guarda só o hash; o código vai no link. */
 export function newInviteToken() {
   const token = randomBytes(24).toString("base64url");

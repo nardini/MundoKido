@@ -119,7 +119,7 @@ Em `/portal` o dono do pet vê os pets, o histórico de atendimentos (diagnósti
 
 ## Auditoria
 
-Toda ação que altera dados no painel (cadastros, agenda, prontuário, estoque, financeiro, equipe, horários, clínicas), cada login e cada impressão de receituário ou recibo fica registrada em **Auditoria** no menu, com:
+Toda ação que altera dados no painel (cadastros, agenda, prontuário, vacinas, estoque, financeiro, contas a pagar, equipe, horários, clínicas), as ações do tutor no portal (aceitar convite, marcar e desmarcar consulta), cada login e cada impressão de receituário ou recibo fica registrada em **Auditoria** no menu, com:
 
 - quem fez (nome e perfil guardados no momento da ação), data, hora e IP;
 - um resumo em português ("Recebeu R$ 30,00 (PIX) da cobrança nº 12, recibo nº 4");

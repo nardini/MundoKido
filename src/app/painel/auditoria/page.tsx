@@ -64,7 +64,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/painel/aud
     db.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, take: PAGE_SIZE, skip: (page - 1) * PAGE_SIZE }),
     db.auditLog.count({ where }),
     db.user.findMany({
-      where: isSystem ? (clinicFilter && clinicFilter !== SYSTEM ? { clinicId: clinicFilter } : {}) : { clinicId: user.clinicId },
+      where: isSystem ? (clinicFilter && clinicFilter !== SYSTEM ? { clinicId: clinicFilter } : {}) : { OR: [{ clinicId: user.clinicId }, { tutorProfiles: { some: { clinicId: user.clinicId } } }] },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
