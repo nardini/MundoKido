@@ -72,7 +72,15 @@ Abra http://localhost:3000. Usuários da demonstração (senha `vetclin123`):
    - `DEMO_LOGIN` (opcional): `false` esconde os botões de acesso rápido
 3. Clique em Deploy. O build de produção aplica as migrações no banco e cria os dados de demonstração.
 
-Os previews de pull request só compilam o app: não aplicam migrações nem rodam o seed (veja `scripts/vercel-build.mjs`). Assim, nada muda no banco real antes do merge. Se um PR trouxer tabelas novas, as telas novas podem dar erro no preview até o merge; os testes do GitHub Actions continuam conferindo tudo com um banco próprio.
+## Ambiente de desenvolvimento
+
+Os previews da Vercel (um por pull request) usam um banco separado, só para testes, e mostram o aviso **Ambiente de teste** no canto da tela.
+
+1. Crie um segundo projeto no Supabase e copie a connection string do *Session pooler*.
+2. Na Vercel, em Settings > Environment Variables, crie `DEV_DATABASE_URL` com essa string, marcando só **Preview**. Não mexa na `DATABASE_URL`.
+3. Faça um Redeploy do preview. O build aplica as migrações e cria os dados de demonstração nesse banco.
+
+Um preview nunca usa o banco de produção: sem `DEV_DATABASE_URL`, ou se ela apontar para o mesmo banco da `DATABASE_URL`, o build para com uma mensagem explicando (veja `src/lib/database-url.ts`). Se uma migração de teste deixar o banco de desenvolvimento travado, dá para apagar tudo dele e fazer Redeploy.
 
 ## Demonstração
 
