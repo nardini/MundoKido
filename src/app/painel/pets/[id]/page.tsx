@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, Stethoscope } from "lucide-react";
+import { CalendarPlus, Printer, Stethoscope, Syringe } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
-import { formatAge, formatBirthDate, formatDate, formatDateTime } from "@/lib/dates";
+import { formatAge, formatBirthDate, formatDate, formatDateTime, todayIn } from "@/lib/dates";
 import { ROUTE_LABELS, SEX_LABELS, SPECIES_LABELS, STATUS_LABELS, STATUS_STYLES, formatDecimal } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 import { togglePetActive } from "../../tutores/actions";
 import { PetForm, Reveal } from "../../tutores/forms";
+import { daysUntil, petVaccinationCard } from "@/lib/vaccines";
+import { BoosterBadge } from "../../vacinas/booster-badge";
+import { VaccinationForm } from "../../vacinas/forms";
 
 export const metadata: Metadata = { title: "Ficha do pet" };
 
@@ -34,6 +37,22 @@ export default async function PetPage({ params }: PageProps<"/painel/pets/[id]">
     },
   });
   if (!pet) notFound();
+
+  const today = todayIn(user.timezone);
+  const [vaccinations, vaccineProducts, vets] = await Promise.all([
+    petVaccinationCard(user.clinicId, pet.id, user.timezone),
+    db.medication.findMany({
+      where: { clinicId: user.clinicId, category: "VACINA", active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, boosterDays: true },
+    }),
+    db.user.findMany({
+      where: { clinicId: user.clinicId, active: true, role: { in: ["VETERINARIO", "ADMIN_CLINICA"] } },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
+  const pending = vaccinations.filter((v) => v.status === "ATRASADO" || v.status === "PROXIMO");
 
   const details = [
     ["Espécie", SPECIES_LABELS[pet.species]],
@@ -115,6 +134,92 @@ export default async function PetPage({ params }: PageProps<"/painel/pets/[id]">
           </form>
         </div>
       </Card>
+
+      <section id="vacinas" className="scroll-mt-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <Syringe className="size-5 text-teal-600" aria-hidden /> Carteira de vacinação
+          </h2>
+          {vaccinations.length > 0 && (
+            <Link href={`/imprimir/vacinas/${pet.id}`} className={buttonClasses("secondary", "sm")}>
+              <Printer className="size-4" aria-hidden /> Imprimir carteira
+            </Link>
+          )}
+        </div>
+        {pending.length > 0 && (
+          <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+            Reforço {pending.some((v) => v.status === "ATRASADO") ? "atrasado ou chegando" : "chegando"}:{" "}
+            {pending.map((v) => `${v.name} (${formatBirthDate(v.nextDoseAt!)})`).join(", ")}.
+            {pet.active && (
+              <>
+                {" "}
+                <Link href={`/painel/agenda/nova?pet=${pet.id}`} className="font-medium text-teal-700 hover:underline">
+                  Agendar vacinação
+                </Link>
+              </>
+            )}
+          </p>
+        )}
+        {vaccinations.length === 0 ? (
+          <EmptyState>Nenhuma vacina registrada. As vacinas aplicadas nos atendimentos aparecem aqui sozinhas.</EmptyState>
+        ) : (
+          <Card className="overflow-x-auto p-0">
+            <table className="w-full text-sm">
+              <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
+                <tr>
+                  <th className="px-5 py-3 font-medium">Vacina</th>
+                  <th className="px-3 py-3 font-medium">Aplicada em</th>
+                  <th className="px-3 py-3 font-medium">Por</th>
+                  <th className="px-3 py-3 font-medium">Próximo reforço</th>
+                  <th className="px-5 py-3"><span className="sr-only">Ações</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {vaccinations.map((v) => (
+                  <tr key={v.id} className={v.status === "APLICADO" ? "text-slate-500" : undefined}>
+                    <td className="px-5 py-3">
+                      <p className="font-medium text-slate-900">{v.name}</p>
+                      {(v.lot || v.manufacturer) && (
+                        <p className="text-xs text-slate-500">{[v.lot && `Lote ${v.lot}`, v.manufacturer].filter(Boolean).join(" · ")}</p>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">{formatBirthDate(v.appliedAt)}</td>
+                    <td className="px-3 py-3">
+                      {v.external ? (
+                        <span>Outra clínica{v.externalPlace ? `: ${v.externalPlace}` : ""}</span>
+                      ) : v.administration ? (
+                        <Link href={`/painel/prontuario/${v.administration.recordId}`} className="text-teal-700 hover:underline">
+                          {v.vet?.name ?? "Atendimento"}
+                        </Link>
+                      ) : (
+                        (v.vet?.name ?? "—")
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {v.nextDoseAt && v.status !== "APLICADO" && <span className="whitespace-nowrap">{formatBirthDate(v.nextDoseAt)}</span>}
+                        <BoosterBadge status={v.status} days={v.nextDoseAt ? daysUntil(v.nextDoseAt, today) : null} />
+                      </div>
+                    </td>
+                    <td className="px-5 py-3 text-right">
+                      {(canTreat || (v.external && !v.administrationId)) && (
+                        <Link href={`/painel/vacinas/${v.id}`} className="text-sm font-medium text-teal-700 hover:underline">
+                          Editar
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        )}
+        <Reveal label="Registrar vacina na carteira">
+          <Card>
+            <VaccinationForm petId={pet.id} products={vaccineProducts} vets={vets} today={today} canTreat={canTreat} initial={{ vetId: user.role === "VETERINARIO" ? user.id : "" }} />
+          </Card>
+        </Reveal>
+      </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Prontuário</h2>

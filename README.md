@@ -21,6 +21,7 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 | Prontuário com medicamentos aplicados e catálogo de produtos com similares | ✅ Pronto |
 | Estoque com lotes, validade, baixa automática e alertas | ✅ Pronto |
 | Painel do administrador com indicadores dos últimos 30 dias | ✅ Pronto |
+| Carteira de vacinação do pet, com lista de reforços atrasados e próximos e carteira impressa | ✅ Pronto |
 | Receituário impresso, com histórico de quem imprimiu e quando | ✅ Pronto |
 | Financeiro: cobranças automáticas, recebimentos parciais, fiado com parcelas e recibos numerados | ✅ Pronto |
 | Tabela de serviços, dados fiscais da clínica e folha de pagamento (só admin) | ✅ Pronto |
@@ -123,6 +124,13 @@ TEST_DATABASE_URL="postgresql://usuario:senha@localhost:5432/vetclin_test" npm r
 ```
 
 Por segurança, os testes se recusam a rodar se `TEST_DATABASE_URL` apontar para o Supabase. No GitHub, o workflow `.github/workflows/ci.yml` roda tipos, lint e os dois tipos de teste em cada PR, com um PostgreSQL próprio.
+
+## Carteira de vacinação
+
+- Vacina aplicada em um atendimento (produto da categoria Vacina) entra sozinha na carteira do pet, com o lote que saiu do estoque e o reforço calculado pelo intervalo cadastrado no produto ("Reforço a cada X dias").
+- Doses antigas ou de outra clínica são registradas à mão na ficha do pet (sem baixa de estoque nem cobrança). A recepção pode transcrever doses de outra clínica; doses aplicadas aqui são do veterinário ou do admin.
+- Quando a mesma vacina é aplicada de novo, o reforço da dose anterior aparece como feito e sai dos alertas.
+- **Agenda > Reforços de vacina** lista os atrasados e os dos próximos 7, 30 ou 60 dias, com o telefone do tutor e um atalho para agendar. A visão geral mostra quantos estão atrasados ou vencem na semana.
 
 ## Estrutura
 
