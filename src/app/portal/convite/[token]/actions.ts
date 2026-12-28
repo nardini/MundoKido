@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { formFields } from "@/lib/forms";
-import { PORTAL_CLINIC_COOKIE, findValidInvite } from "@/lib/portal";
+import { PORTAL_CLINIC_COOKIE, findValidInvite, portalActor } from "@/lib/portal";
 import { createTutorAccount } from "@/lib/users";
 
 const newSchema = z
@@ -81,6 +82,14 @@ export async function acceptInvite(token: string, _prev: FormState, formData: Fo
     return true;
   });
   if (!used) return { error: "Este convite acabou de ser usado. Peça um novo link à clínica.", fields };
+
+  const account = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, name: true } });
+  await audit(portalActor({ ...account, current: { clinicId: invite.clinicId } }), {
+    action: "STATUS",
+    entity: "portal",
+    entityId: invite.tutorId,
+    summary: `Aceitou o convite e ligou o portal à ficha de ${invite.tutor.name}`,
+  });
 
   if (fields.mode !== "existente") {
     const password = String(formData.get("password"));

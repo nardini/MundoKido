@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { isDateInput } from "@/lib/dates";
-import { EXPENSE_CATEGORIES, METHODS } from "@/lib/finance-labels";
+import { formatBirthDate, isDateInput } from "@/lib/dates";
+import { EXPENSE_CATEGORIES, formatMoney, METHOD_LABELS, METHODS } from "@/lib/finance-labels";
 import type { FormState } from "@/lib/form-state";
 import { formFields, optionalText, requiredMoney } from "@/lib/forms";
 import { requireClinicUser } from "@/lib/session";
@@ -51,6 +52,13 @@ export async function createExpense(_prev: FormState, formData: FormData): Promi
       createdById: user.id,
     })),
   });
+  await audit(user, {
+    action: "CRIAR",
+    entity: "conta",
+    summary: `Lançou a conta ${data.description} de ${formatMoney(data.amount)}, ${
+      repeat > 1 ? `por ${repeat} meses a partir de` : "com vencimento em"
+    } ${formatBirthDate(addMonths(dueDate, 0))}`,
+  });
   refresh();
   return { success: repeat > 1 ? `Conta lançada para os próximos ${repeat} meses.` : "Conta lançada." };
 }
@@ -70,6 +78,14 @@ export async function payExpense(expenseId: string, _prev: FormState, formData: 
     data: { paidAt: new Date(`${parsed.data.paidAt}T00:00:00Z`), paidMethod: parsed.data.paidMethod, paidById: user.id },
   });
   if (!count) return { error: "Conta não encontrada ou já paga.", fields };
+  const expense = await db.expense.findUniqueOrThrow({ where: { id: expenseId } });
+  await audit(user, {
+    action: "STATUS",
+    entity: "conta",
+    entityId: expenseId,
+    summary: `Pagou a conta ${expense.description} de ${formatMoney(expense.amount)} (${METHOD_LABELS[parsed.data.paidMethod]})`,
+    changes: diffChanges(null, { paidAt: expense.paidAt, paidMethod: expense.paidMethod }),
+  });
   refresh();
   return { success: "Pagamento registrado." };
 }
@@ -77,7 +93,16 @@ export async function payExpense(expenseId: string, _prev: FormState, formData: 
 export async function unpayExpense(formData: FormData) {
   const user = await requireClinicUser(["ADMIN_CLINICA"]);
   const id = String(formData.get("expenseId") ?? "");
-  await db.expense.updateMany({ where: { id, clinicId: user.clinicId }, data: { paidAt: null, paidMethod: null, paidById: null } });
+  const expense = await db.expense.findFirst({ where: { id, clinicId: user.clinicId, paidAt: { not: null } } });
+  if (!expense) return;
+  await db.expense.update({ where: { id: expense.id }, data: { paidAt: null, paidMethod: null, paidById: null } });
+  await audit(user, {
+    action: "STATUS",
+    entity: "conta",
+    entityId: expense.id,
+    summary: `Desfez o pagamento da conta ${expense.description} de ${formatMoney(expense.amount)}`,
+    changes: diffChanges(expense, { paidAt: null, paidMethod: null }),
+  });
   refresh();
 }
 
@@ -87,12 +112,21 @@ export async function deleteExpense(formData: FormData) {
   const id = String(formData.get("expenseId") ?? "");
   const expense = await db.expense.findFirst({ where: { id, clinicId: user.clinicId, paidAt: null } });
   if (!expense) return;
+  let count = 1;
   if (formData.get("proximas") === "1" && expense.seriesId) {
-    await db.expense.deleteMany({
+    ({ count } = await db.expense.deleteMany({
       where: { clinicId: user.clinicId, seriesId: expense.seriesId, paidAt: null, dueDate: { gte: expense.dueDate } },
-    });
+    }));
   } else {
     await db.expense.delete({ where: { id } });
   }
+  await audit(user, {
+    action: "EXCLUIR",
+    entity: "conta",
+    entityId: expense.id,
+    summary: `Excluiu a conta ${expense.description} de ${formatMoney(expense.amount)} com vencimento em ${formatBirthDate(expense.dueDate)}${
+      count > 1 ? ` e as seguintes da série (${count} contas)` : ""
+    }`,
+  });
   refresh();
 }

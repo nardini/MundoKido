@@ -152,7 +152,14 @@ export async function saveBookingSettings(_prev: FormState, formData: FormData):
   const fields = formFields(formData, ["bookingLeadHours"]);
   const parsed = bookingSchema.safeParse({ ...fields, onlineBooking: formData.get("onlineBooking") ?? undefined });
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+  const before = await db.clinic.findUniqueOrThrow({ where: { id: admin.clinicId } });
   await db.clinic.update({ where: { id: admin.clinicId }, data: parsed.data });
+  await audit(admin, {
+    action: "EDITAR",
+    entity: "horario",
+    summary: "Mudou o agendamento online",
+    changes: diffChanges(before, parsed.data),
+  });
   revalidatePath("/painel/horarios");
   revalidatePath("/portal", "layout");
   return { success: "Agendamento online salvo.", fields };
