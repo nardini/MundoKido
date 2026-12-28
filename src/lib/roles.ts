@@ -1,3 +1,4 @@
+/** Perfis da equipe (quem entra no painel). Tutores (TUTOR) entram só no portal do tutor. */
 export const ROLES = ["ADMIN_SISTEMA", "ADMIN_CLINICA", "VETERINARIO", "RECEPCAO"] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -5,11 +6,12 @@ export type Role = (typeof ROLES)[number];
 export const CLINIC_ROLES = ["ADMIN_CLINICA", "VETERINARIO", "RECEPCAO"] as const;
 export type ClinicRole = (typeof CLINIC_ROLES)[number];
 
-export const ROLE_LABELS: Record<Role, string> = {
+export const ROLE_LABELS: Record<Role | "TUTOR", string> = {
   ADMIN_SISTEMA: "Admin do sistema",
   ADMIN_CLINICA: "Admin da clínica",
   VETERINARIO: "Veterinário",
   RECEPCAO: "Recepção",
+  TUTOR: "Tutor",
 };
 
 export function isRole(value: unknown): value is Role {

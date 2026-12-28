@@ -44,7 +44,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 /** Exige login. Opcionalmente exige um dos perfis informados. */
 export async function requireUser(roles?: Role[]): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect("/entrar");
+  if (!user) {
+    // Tutores logados têm o próprio portal: não entram no painel da equipe.
+    const session = await auth.api.getSession({ headers: await headers() });
+    redirect(session?.user.role === "TUTOR" ? "/portal" : "/entrar");
+  }
   if (roles && !roles.includes(user.role)) redirect("/painel?erro=sem-permissao");
   return user;
 }

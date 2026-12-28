@@ -16,6 +16,7 @@ enum Role {
   ADMIN_CLINICA // administra uma clínica e a sua equipe
   VETERINARIO
   RECEPCAO
+  TUTOR // dono de pet: só entra no portal do tutor (/portal), nunca no painel
 }
 
 model Clinic {
@@ -27,6 +28,11 @@ model Clinic {
   email     String?
   address   String?
   timezone  String   @default("America/Sao_Paulo")
+
+  // Portal do tutor
+  onlineBooking    Boolean @default(true) // tutores podem marcar consultas pelo portal
+  bookingLeadHours Int     @default(2) // antecedência mínima (horas) para marcar ou desmarcar online
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -48,6 +54,7 @@ model Clinic {
   payments           Payment[]
   payrollEntries     PayrollEntry[]
   vaccinations       Vaccination[]
+  portalInvites      PortalInvite[]
 
   @@map("clinic")
 }
@@ -113,6 +120,10 @@ model User {
   payrollEntries     PayrollEntry[]
   vaccinationsGiven  Vaccination[]       @relation("VaccinationVet")
   vaccinationsAdded  Vaccination[]       @relation("VaccinationCreatedBy")
+
+  // Conta de tutor (role TUTOR): uma conta pode estar ligada a fichas de tutor em várias clínicas.
+  tutorProfiles  Tutor[]        @relation("TutorPortal")
+  portalInvites  PortalInvite[]
 
   @@index([clinicId])
   @@map("user")
@@ -182,10 +193,17 @@ model Tutor {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Acesso ao portal do tutor
+  portalUserId String?
+  portalUser   User?   @relation("TutorPortal", fields: [portalUserId], references: [id], onDelete: SetNull)
+
   pets    Pet[]
   charges Charge[]
+  invites PortalInvite[]
 
+  @@unique([clinicId, portalUserId])
   @@index([clinicId, name])
+  @@index([portalUserId])
   @@map("tutor")
 }
 
@@ -233,6 +251,11 @@ model Pet {
   @@map("pet")
 }
 
+enum AppointmentSource {
+  PAINEL // marcada pela equipe
+  PORTAL // marcada pelo tutor no portal
+}
+
 enum AppointmentStatus {
   AGENDADA
   CONFIRMADA
@@ -255,6 +278,7 @@ model Appointment {
   durationMin Int               @default(30)
   reason      String
   status      AppointmentStatus @default(AGENDADA)
+  source      AppointmentSource @default(PAINEL)
   notes       String?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
@@ -782,4 +806,26 @@ model Vaccination {
   @@index([petId, appliedAt])
   @@index([clinicId, nextDoseAt])
   @@map("vaccination")
+}
+
+// ---------------------------------------------------------------------------
+// Portal do tutor
+// ---------------------------------------------------------------------------
+
+/// Convite para o tutor criar o acesso ao portal. O link leva um código; aqui fica só o hash dele.
+model PortalInvite {
+  id          String    @id @default(cuid())
+  clinicId    String
+  clinic      Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  tutorId     String
+  tutor       Tutor     @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  createdById String?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([tutorId])
+  @@map("portal_invite")
 }

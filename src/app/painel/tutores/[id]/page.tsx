@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { Globe, Mail, MapPin, Phone } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { Badge, Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
@@ -12,6 +12,9 @@ import { buttonClasses } from "@/components/ui/button";
 import { ChargeBadge } from "../../financeiro/charge-badge";
 import { SEX_LABELS, SPECIES_LABELS } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
+import { Button } from "@/components/ui/button";
+import { PortalInvite } from "../portal-access";
+import { revokePortalAccess } from "../portal-actions";
 import { PetForm, Reveal, TutorForm } from "../forms";
 
 export const metadata: Metadata = { title: "Tutor" };
@@ -23,9 +26,15 @@ export default async function TutorPage({ params, searchParams }: PageProps<"/pa
 
   const tutor = await db.tutor.findFirst({
     where: { id, clinicId: user.clinicId },
-    include: { pets: { orderBy: [{ active: "desc" }, { name: "asc" }] } },
+    include: {
+      pets: { orderBy: [{ active: "desc" }, { name: "asc" }] },
+      portalUser: { select: { email: true, sessions: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } } } },
+      invites: { where: { usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" }, take: 1 },
+    },
   });
   if (!tutor) notFound();
+  const pendingInvite = tutor.invites[0];
+  const canRevoke = user.role === "ADMIN_CLINICA" || user.role === "RECEPCAO";
 
   const seesFinance = user.role === "ADMIN_CLINICA" || user.role === "RECEPCAO";
   const charges = seesFinance
@@ -69,6 +78,44 @@ export default async function TutorPage({ params, searchParams }: PageProps<"/pa
             }}
           />
         </Reveal>
+      </Card>
+
+      <Card className="space-y-3">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold"><Globe className="size-4 text-teal-600" aria-hidden /> Portal do tutor</h2>
+          <p className="text-sm text-slate-500">
+            No portal o tutor vê o histórico dos pets e marca consultas online.
+          </p>
+        </div>
+        {tutor.portalUser ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-700">
+              <Badge className="mr-2 bg-emerald-50 text-emerald-700 ring-emerald-200">Ativo</Badge>
+              Entra com <span className="font-medium">{tutor.portalUser.email}</span>
+              {tutor.portalUser.sessions[0] && (
+                <span className="text-slate-500"> · último acesso em {formatDate(tutor.portalUser.sessions[0].createdAt, user.timezone)}</span>
+              )}
+            </p>
+            {canRevoke && (
+              <form action={revokePortalAccess}>
+                <input type="hidden" name="tutorId" value={tutor.id} />
+                <Button type="submit" variant="danger" size="sm">Desligar acesso</Button>
+              </form>
+            )}
+          </div>
+        ) : (
+          <PortalInvite
+            tutorId={tutor.id}
+            tutorName={tutor.name}
+            phone={tutor.phone}
+            clinicName={user.clinicName}
+            pending={
+              pendingInvite
+                ? { createdAt: formatDate(pendingInvite.createdAt, user.timezone), expiresAt: formatDate(pendingInvite.expiresAt, user.timezone) }
+                : null
+            }
+          />
+        )}
       </Card>
 
       <section className="space-y-3">

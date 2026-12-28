@@ -28,6 +28,7 @@ Sistema de gestão para clínicas veterinárias: agenda de consultas, tutores e 
 | Site público, página de cada clínica, demonstração com acesso rápido e deploy | ✅ Pronto |
 | Log de auditoria (quem fez o quê, quando, de qual IP e o que mudou) | ✅ Pronto |
 | Testes automatizados (unidade e com banco) rodando no GitHub Actions | ✅ Pronto |
+| Portal do tutor: histórico dos pets e agendamento online | ✅ Pronto |
 
 ## Tecnologias
 
@@ -56,6 +57,7 @@ Abra http://localhost:3000. Usuários da demonstração (senha `vetclin123`):
 | admin@vetclin.dev | Admin da clínica |
 | vet@vetclin.dev | Veterinário |
 | recepcao@vetclin.dev | Recepção |
+| tutor@vetclin.dev | Tutor (portal do tutor) |
 
 ## Publicando na Vercel
 
@@ -82,12 +84,21 @@ Os previews de pull request só compilam o app: não aplicam migrações nem rod
 
 Cada clínica tem uma página em `/clinica/<identificador>` (por exemplo `/clinica/clinica-demo`) com horário de funcionamento, se está aberta hoje, datas especiais e contato. O admin da clínica edita telefone, e-mail e endereço em **Agenda > Horários**.
 
+## Portal do tutor
+
+Em `/portal` o dono do pet vê os pets, o histórico de atendimentos (diagnóstico, orientações, medicamentos aplicados, peso) e as próximas consultas, e marca ou desmarca consultas online.
+
+- **Acesso por convite**: na ficha do tutor, a equipe clica em **Convidar para o portal** e manda o link (copiar ou WhatsApp). O link vale 7 dias e uma vez só; o banco guarda só o hash do código. Quem já usa o portal em outra clínica liga a mesma conta.
+- **Agendamento online**: horários de 30 minutos dentro do horário de funcionamento, só quando algum veterinário está livre, com antecedência mínima configurável (padrão 2 h) e até 2 consultas futuras online por pet. Na agenda essas consultas aparecem com a etiqueta **Online**. O admin liga, desliga e ajusta a antecedência em **Agenda > Horários**.
+- A conta de tutor não pertence a nenhuma clínica e não entra no painel da equipe.
+
 ## Perfis
 
 - **Admin do sistema**: dono da plataforma. Cadastra clínicas novas (com o primeiro admin de cada uma) e pode suspender o acesso de uma clínica. Não há autocadastro.
 - **Admin da clínica**: gerencia a equipe da própria clínica.
 - **Veterinário**: agenda, tutores e pets, prontuário e catálogo de medicamentos.
 - **Recepção**: agenda, cadastro de tutores e pets, cobranças e recebimentos (não vê o prontuário).
+- **Tutor**: só o portal do tutor, com os próprios pets.
 
 ## Financeiro
 
@@ -136,7 +147,7 @@ Por segurança, os testes se recusam a rodar se `TEST_DATABASE_URL` apontar para
 
 ```
 prisma/            esquema do banco, migrações e seed
-src/app/           páginas (site, /entrar, /painel, /clinica/[slug])
+src/app/           páginas (site, /entrar, /painel, /portal, /clinica/[slug])
 src/lib/           banco, autenticação, sessão, perfis e auditoria
 tests/unit/        testes de unidade (Vitest)
 tests/integration/ testes das ações do painel com banco PostgreSQL
