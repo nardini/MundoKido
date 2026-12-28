@@ -5,6 +5,7 @@ import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/lib/roles";
+import { ThemeToggle } from "@/components/theme";
 import { PanelNav } from "./nav";
 
 import { SIDEBAR_COOKIE } from "./sidebar-cookie";
@@ -79,6 +80,7 @@ export function Sidebar({
       <div className="border-t border-slate-200 pt-4">
         {collapsed ? (
           <div className="hidden flex-col items-center gap-2 md:flex">
+            <ThemeToggle />
             <span title={`${userName} · ${roleLabel}`} className="grid size-9 place-items-center rounded-full bg-teal-50 text-xs font-semibold text-teal-800">
               {initials}
             </span>
@@ -92,7 +94,8 @@ export function Sidebar({
         <div className={cn(collapsed && "md:hidden")}>
           <p className="truncate text-sm font-medium text-slate-900">{userName}</p>
           <p className="text-xs text-slate-500">{roleLabel}</p>
-          <form action={signOut} className="mt-3">
+          <ThemeToggle withLabel className="mt-3 w-full" />
+          <form action={signOut} className="mt-1">
             <button type="submit" className="flex h-8 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
               <LogOut className="size-4" aria-hidden /> Sair
             </button>
