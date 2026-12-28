@@ -44,3 +44,6 @@ next-env.d.ts
 
 # prisma client gerado
 /src/generated/
+
+# relatórios de teste do CI
+resultado-*.json

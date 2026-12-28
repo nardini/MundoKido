@@ -146,6 +146,10 @@ TEST_DATABASE_URL="postgresql://usuario:senha@localhost:5432/vetclin_test" npm r
 
 Por segurança, os testes se recusam a rodar se `TEST_DATABASE_URL` apontar para o Supabase. No GitHub, o workflow `.github/workflows/ci.yml` roda tipos, lint e os dois tipos de teste em cada PR, com um PostgreSQL próprio.
 
+### Roteiro de testes
+
+Testes com um código no nome, como `[PR12-01]`, conferem sozinhos o cenário de mesmo código da página **Controle de testes**. No fim de cada execução do CI, o resumo traz uma tabela por cenário e um bloco de texto para colar na página. Ao criar uma PR, escreva os cenários dela e automatize os que derem com esse código no nome.
+
 ## Carteira de vacinação
 
 - Vacina aplicada em um atendimento (produto da categoria Vacina) entra sozinha na carteira do pet, com o lote que saiu do estoque e o reforço calculado pelo intervalo cadastrado no produto ("Reforço a cada X dias").

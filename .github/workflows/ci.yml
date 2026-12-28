@@ -4,6 +4,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  # Botão "Run workflow" na aba Actions.
+  workflow_dispatch:
 
 jobs:
   testes:
@@ -43,6 +45,9 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Testes de unidade
-        run: npm test
+        run: npm test -- --reporter=default --reporter=json --outputFile.json=resultado-unidade.json
       - name: Testes com banco
-        run: npm run test:db
+        run: npm run test:db -- --reporter=default --reporter=json --outputFile.json=resultado-banco.json
+      - name: Resumo por cenário
+        if: ${{ !cancelled() }}
+        run: node scripts/resumo-testes.mjs resultado-unidade.json resultado-banco.json >> "$GITHUB_STEP_SUMMARY"
