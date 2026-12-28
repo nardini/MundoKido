@@ -25,6 +25,7 @@ import {
   History,
   FileMinus,
   ChartNoAxesColumn,
+  ChartColumn,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CLINIC_ROLES, type Role } from "@/lib/roles";
@@ -93,6 +94,7 @@ const items: Item[] = [
     ],
   },
   { href: "/painel/auditoria", label: "Auditoria", icon: History, roles: ["ADMIN_SISTEMA", "ADMIN_CLINICA"] },
+  { href: "/painel/relatorios", label: "Relatórios", icon: ChartColumn, roles: ["ADMIN_CLINICA"] },
 ];
 
 function visible(list: Item[], role: Role): Item[] {

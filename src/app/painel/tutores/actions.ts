@@ -144,7 +144,7 @@ export async function savePet(
   if (target.petId) {
     const before = await db.pet.findFirst({ where: { id: target.petId, clinicId: user.clinicId } });
     if (!before) return { error: "Pet não encontrado." };
-    await db.pet.update({ where: { id: before.id }, data });
+    await db.pet.update({ where: { id: before.id }, data: parsed.data });
     await audit(user, {
       action: "EDITAR",
       entity: "pet",
