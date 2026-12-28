@@ -705,3 +705,38 @@ model PayrollItem {
   @@index([entryId])
   @@map("payroll_item")
 }
+
+// ---------------------------------------------------------------------------
+// Log de auditoria: quem fez o quê, quando e o que mudou.
+// Sem chaves estrangeiras de propósito: o registro continua existindo mesmo
+// se a pessoa ou o item forem apagados, e guarda o nome de quem fez na hora.
+// ---------------------------------------------------------------------------
+
+enum AuditAction {
+  CRIAR
+  EDITAR
+  EXCLUIR
+  STATUS // mudança de situação: cancelar, estornar, ativar, desativar, concluir...
+  ENTRAR // login no sistema
+  IMPRIMIR
+}
+
+model AuditLog {
+  id        String      @id @default(cuid())
+  clinicId  String? // vazio para ações do admin do sistema fora de uma clínica
+  userId    String?
+  userName  String // nome de quem fez, guardado no momento da ação
+  userRole  Role?
+  action    AuditAction
+  entity    String // tipo do item: "tutor", "pet", "cobranca"...
+  entityId  String?
+  summary   String // frase curta: "Editou o tutor Maria Souza"
+  changes   Json? // [{ campo, antes, depois }]
+  ip        String?
+  createdAt DateTime    @default(now())
+
+  @@index([clinicId, createdAt])
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+  @@map("audit_log")
+}

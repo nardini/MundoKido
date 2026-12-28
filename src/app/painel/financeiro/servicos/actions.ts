@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
+import { formatMoney } from "@/lib/finance-labels";
 import { formFields, optionalMoney } from "@/lib/forms";
 import { requireClinicUser } from "@/lib/session";
 
@@ -25,13 +27,17 @@ export async function saveService(serviceId: string | null, _prev: FormState, fo
   const active = serviceId ? parsed.data.active === "on" : true;
   const data = { name: parsed.data.name, price: parsed.data.price!, isDefault: isDefault && active, active };
 
+  const before = serviceId ? await db.serviceItem.findFirst({ where: { id: serviceId, clinicId: user.clinicId } }) : null;
+  if (serviceId && !before) return { error: "Serviço não encontrado.", fields };
+
+  let savedId = serviceId ?? "";
   try {
     await db.$transaction(async (tx) => {
       if (data.isDefault) {
         await tx.serviceItem.updateMany({ where: { clinicId: user.clinicId, isDefault: true }, data: { isDefault: false } });
       }
       if (serviceId) await tx.serviceItem.update({ where: { id: serviceId, clinicId: user.clinicId }, data });
-      else await tx.serviceItem.create({ data: { ...data, clinicId: user.clinicId } });
+      else savedId = (await tx.serviceItem.create({ data: { ...data, clinicId: user.clinicId } })).id;
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -39,6 +45,13 @@ export async function saveService(serviceId: string | null, _prev: FormState, fo
     }
     throw error;
   }
+  await audit(user, {
+    action: before ? "EDITAR" : "CRIAR",
+    entity: "servico",
+    entityId: savedId,
+    summary: before ? `Editou o serviço ${data.name}` : `Cadastrou o serviço ${data.name} (${formatMoney(data.price)})`,
+    changes: before ? diffChanges(before, data) : null,
+  });
   revalidatePath("/painel/financeiro/servicos");
   return { success: serviceId ? "Serviço atualizado." : "Serviço adicionado." };
 }

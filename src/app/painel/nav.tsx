@@ -21,6 +21,7 @@ import {
   Tags,
   Banknote,
   Landmark,
+  History,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CLINIC_ROLES, type Role } from "@/lib/roles";
@@ -83,6 +84,7 @@ const items: Item[] = [
       { href: "/painel/financeiro/fiscal", label: "Dados fiscais", icon: Landmark, roles: ["ADMIN_CLINICA"] },
     ],
   },
+  { href: "/painel/auditoria", label: "Auditoria", icon: History, roles: ["ADMIN_SISTEMA", "ADMIN_CLINICA"] },
 ];
 
 function visible(list: Item[], role: Role): Item[] {

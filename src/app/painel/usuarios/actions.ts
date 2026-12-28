@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { isDemoAccount } from "@/lib/demo";
 import { onlyDigits } from "@/lib/documents";
 import { formFields } from "@/lib/forms";
-import { CLINIC_ROLES } from "@/lib/roles";
+import { CLINIC_ROLES, ROLE_LABELS } from "@/lib/roles";
 import { requireClinicUser } from "@/lib/session";
 import { createUserWithPassword, revokeUserSessions, setUserPassword } from "@/lib/users";
 
@@ -53,6 +54,12 @@ export async function createTeamMember(_prev: FormState, formData: FormData): Pr
   try {
     const user = await createUserWithPassword({ name, email, role, password: password.data, clinicId: admin.clinicId });
     await db.user.update({ where: { id: user.id }, data: profile });
+    await audit(admin, {
+      action: "CRIAR",
+      entity: "usuario",
+      entityId: user.id,
+      summary: `Cadastrou ${name} na equipe (${ROLE_LABELS[role]})`,
+    });
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Não foi possível criar o usuário.", fields };
   }
@@ -63,7 +70,7 @@ export async function createTeamMember(_prev: FormState, formData: FormData): Pr
 export async function updateTeamMember(userId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const admin = await requireClinicUser(["ADMIN_CLINICA"]);
   const fields = formFields(formData, MEMBER_FIELDS);
-  const member = await db.user.findFirst({ where: { id: userId, clinicId: admin.clinicId }, select: { id: true, role: true, email: true } });
+  const member = await db.user.findFirst({ where: { id: userId, clinicId: admin.clinicId } });
   if (!member) return { error: "Pessoa não encontrada.", fields };
   if (isDemoAccount(member.email)) {
     // Na demonstração, e-mail e perfil das contas de acesso rápido não mudam.
@@ -79,6 +86,13 @@ export async function updateTeamMember(userId: string, _prev: FormState, formDat
   if (duplicate) return { error: duplicate, fields };
 
   await db.user.update({ where: { id: member.id }, data: parsed.data });
+  await audit(admin, {
+    action: "EDITAR",
+    entity: "usuario",
+    entityId: member.id,
+    summary: `Editou o cadastro de ${parsed.data.name}`,
+    changes: diffChanges(member, parsed.data),
+  });
   revalidatePath("/painel/usuarios");
   revalidatePath(`/painel/usuarios/${member.id}`);
   return { success: "Cadastro atualizado.", fields };
@@ -98,6 +112,15 @@ export async function changeRole(formData: FormData) {
   const member = await findMember(admin.clinicId, userId);
   if (!member || isDemoAccount(member.email)) return;
   await db.user.update({ where: { id: member.id }, data: { role } });
+  if (member.role !== role) {
+    await audit(admin, {
+      action: "EDITAR",
+      entity: "usuario",
+      entityId: member.id,
+      summary: `Mudou o perfil de ${member.name} para ${ROLE_LABELS[role]}`,
+      changes: diffChanges(member, { role }),
+    });
+  }
   revalidatePath("/painel/usuarios");
 }
 
@@ -108,6 +131,13 @@ export async function toggleActive(formData: FormData) {
   const member = await findMember(admin.clinicId, userId);
   if (!member || isDemoAccount(member.email)) return;
   await db.user.update({ where: { id: member.id }, data: { active: !member.active } });
+  await audit(admin, {
+    action: "STATUS",
+    entity: "usuario",
+    entityId: member.id,
+    summary: member.active ? `Desativou o acesso de ${member.name}` : `Reativou o acesso de ${member.name}`,
+    changes: diffChanges(member, { active: !member.active }),
+  });
   if (member.active) await revokeUserSessions(member.id);
   revalidatePath("/painel/usuarios");
   revalidatePath(`/painel/usuarios/${member.id}`);
@@ -128,5 +158,12 @@ export async function resetPassword(_prev: FormState, formData: FormData): Promi
 
   await setUserPassword(member.id, parsed.data.password);
   await revokeUserSessions(member.id);
+  await audit(admin, {
+    action: "EDITAR",
+    entity: "usuario",
+    entityId: member.id,
+    summary: `Trocou a senha de ${member.name}`,
+    changes: diffChanges({ password: "x" }, { password: "y" }),
+  });
   return { success: "Senha alterada." };
 }

@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit, diffChanges } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { localToUtc, toDateInput } from "@/lib/dates";
+import { formatDateTime, localToUtc, toDateInput } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
 import { formFields, optionalText } from "@/lib/forms";
-import { STATUSES } from "@/lib/labels";
+import { STATUS_LABELS, STATUSES } from "@/lib/labels";
 import { requireClinicUser } from "@/lib/session";
 
 const schema = z.object({
@@ -31,7 +32,7 @@ export async function saveAppointment(appointmentId: string | null, _prev: FormS
   const data = parsed.data;
 
   const [pet, vet] = await Promise.all([
-    db.pet.findFirst({ where: { id: data.petId, clinicId: user.clinicId, active: true }, select: { id: true } }),
+    db.pet.findFirst({ where: { id: data.petId, clinicId: user.clinicId, active: true }, select: { id: true, name: true } }),
     db.user.findFirst({ where: { id: data.vetId, clinicId: user.clinicId, active: true, role: "VETERINARIO" }, select: { id: true, name: true } }),
   ]);
   if (!pet) return { error: "Pet não encontrado.", fields };
@@ -59,14 +60,28 @@ export async function saveAppointment(appointmentId: string | null, _prev: FormS
   const values = { petId: pet.id, vetId: vet.id, startsAt, durationMin: data.durationMin, reason: data.reason, notes: data.notes };
 
   if (appointmentId) {
-    const { count } = await db.appointment.updateMany({ where: { id: appointmentId, clinicId: user.clinicId }, data: values });
-    if (!count) return { error: "Consulta não encontrada.", fields };
+    const before = await db.appointment.findFirst({ where: { id: appointmentId, clinicId: user.clinicId } });
+    if (!before) return { error: "Consulta não encontrada.", fields };
+    await db.appointment.update({ where: { id: before.id }, data: values });
+    await audit(user, {
+      action: "EDITAR",
+      entity: "consulta",
+      entityId: before.id,
+      summary: `Editou a consulta de ${pet.name} (${formatDateTime(startsAt, user.timezone)})`,
+      changes: diffChanges(before, values),
+    });
     revalidatePath(`/painel/agenda/${appointmentId}`);
     revalidatePath("/painel/agenda");
     return { success: "Consulta atualizada.", fields };
   }
 
-  await db.appointment.create({ data: { ...values, clinicId: user.clinicId, createdById: user.id } });
+  const created = await db.appointment.create({ data: { ...values, clinicId: user.clinicId, createdById: user.id } });
+  await audit(user, {
+    action: "CRIAR",
+    entity: "consulta",
+    entityId: created.id,
+    summary: `Marcou consulta de ${pet.name} com ${vet.name} em ${formatDateTime(startsAt, user.timezone)}`,
+  });
   revalidatePath("/painel/agenda");
   redirect(`/painel/agenda?visao=dia&data=${toDateInput(startsAt, user.timezone)}&marcada=1`);
 }
@@ -76,7 +91,21 @@ const statusSchema = z.object({ appointmentId: z.string().min(1), status: z.enum
 export async function setAppointmentStatus(formData: FormData) {
   const user = await requireClinicUser();
   const { appointmentId, status } = statusSchema.parse(Object.fromEntries(formData));
-  await db.appointment.updateMany({ where: { id: appointmentId, clinicId: user.clinicId }, data: { status } });
+  const before = await db.appointment.findFirst({
+    where: { id: appointmentId, clinicId: user.clinicId },
+    select: { id: true, status: true, startsAt: true, pet: { select: { name: true } } },
+  });
+  if (!before) return;
+  await db.appointment.update({ where: { id: before.id }, data: { status } });
+  if (before.status !== status) {
+    await audit(user, {
+      action: "STATUS",
+      entity: "consulta",
+      entityId: before.id,
+      summary: `Mudou a consulta de ${before.pet.name} (${formatDateTime(before.startsAt, user.timezone)}) para ${STATUS_LABELS[status]}`,
+      changes: diffChanges(before, { status }),
+    });
+  }
   revalidatePath("/painel/agenda");
   revalidatePath(`/painel/agenda/${appointmentId}`);
 }
